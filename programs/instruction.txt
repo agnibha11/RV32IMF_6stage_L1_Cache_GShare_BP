@@ -1,0 +1,67 @@
+00: addi x1, x0, 0xa
+01: addi x2, x0, 0x14
+02: addi x3, x0, -1
+03: lui  x5, 0x12345
+04: addi x6, x5, 0x678
+05: add  x7, x1, x2
+06: sub  x8, x7, x1
+07: and  x9, x6, x8
+08: or   x10, x8, x3
+09: xor  x11, x8, x3
+10: slli x12, x3, 5
+11: srli x13, x12, 2
+12: srai x14, x3, 1
+13: slt  x15, x1, x2
+14: sltu x16, x3, x1
+15: addi x17, x0, 0x6f
+16: beq  x1, x2, 8
+17: addi x17, x0, 0xde
+18: beq  x1, x1, 8
+19: addi x17, x0, 0x14d
+20: bne  x1, x2, 8
+21: addi x17, x0, 0x1bc
+22: blt  x1, x2, 8
+23: addi x17, x0, 0x22b
+24: bge  x2, x1, 8
+25: addi x17, x0, 0x29a
+26: bltu x1, x2, 8
+27: addi x17, x0, 0x309
+28: bgeu x3, x1, 8
+29: addi x17, x0, 0x378
+30: addi x20, x0, 0x100
+31: addi x21, x0, 0x7f
+32: addi x22, x0, 0x80
+33: lui  x23, 0x8
+34: addi x23, x23, -1
+35: lui  x24, 0x8
+36: addi x24, x24, 1
+37: lui  x25, 0x12345
+38: addi x25, x25, 0x678
+39: sw   x25, 0(x20)
+40: lw   x26, 0(x20)
+41: sb   x21, 4(x20)
+42: lb   x27, 4(x20)
+43: sb   x22, 5(x20)
+44: lb   x28, 5(x20)
+45: lbu  x29, 5(x20)
+46: sh   x23, 8(x20)
+47: lh   x30, 8(x20)
+48: sh   x24, 10(x20)
+49: lh   x31, 10(x20)
+50: lhu  x18, 10(x20)
+51: jal  x19, 8
+52: addi x19, x0, 0x3e7
+53: addi x30, x0, 0xe4
+54: jalr x20, 0(x30)
+55: addi x21, x0, 0x7b
+56: addi x22, x22, 1
+57: addi x23, x23, 1
+58: mul  x4,  x1, x2
+59: mulh x12, x3, x2
+60: mulhsu x13, x3, x2
+61: mulhu x14, x5, x2
+62: div  x18, x2, x1
+63: divu x19, x2, x1
+64: rem  x20, x2, x1
+65: remu x21, x2, x1
+66: halt
