@@ -1,0 +1,55 @@
+//====================================================
+// Project     : RISCV Single Cycle Processor
+// Author      : Agnibha Sarkar
+//
+// Revision    : v1.0
+// Last Updated: 27-06-2026
+//
+//====================================================
+
+module id_stage(input clk, reset, reg_WE_WB, input [4:0] rd_reg_WB, input [31:0] Instr, pc, wr_data_WB, 
+output  dmemWE, dmemRE, regWE, rs1SEL, rs2SEL, halt, output [4:0] ALUControl, output [2:0] dmemMode, output [1:0] regSEL, pcSEL, output [31:0] rd_out1, rd_out2, ImmData, pc_out);
+
+//ALUControl, rs1SEL, rs2SEL, ImmData, PC, pcSEL, rd_out1, rd_out2 to EX Stage
+//dmemWE, dmemRE, dmemMode to MEM Stage
+//regWE, regSEL to WB Stage
+//halt to IF stage (directly)
+
+//Pass the Program Counter
+assign pc_out = pc;
+
+//Register File
+regfile REGFILE(
+    .clk(clk),
+    .reset(reset),
+    .rs1(Instr[19:15]),
+    .rs2(Instr[24:20]),
+    .rd(rd_reg_WB),
+    .w_data(wr_data_WB),
+    .w_en(reg_WE_WB),
+    .data_1(rd_out1),
+    .data_2(rd_out2)
+);
+
+//Immediate Data Generation
+immgen IMMGEN(
+    .Instr(Instr),
+    .Imm(ImmData)
+);
+
+//Control Unit
+controlunit CTRLUNIT(
+    .Instr(Instr),
+    .ALUControl(ALUControl),
+    .dmemMode(dmemMode),
+    .regSEL(regSEL),
+    .pcSEL(pcSEL),
+    .dmemWE(dmemWE),
+    .dmemRE(dmemRE),
+    .regWE(regWE),
+    .rs1SEL(rs1SEL),
+    .rs2SEL(rs2SEL),
+    .halt(halt)
+);
+
+endmodule
