@@ -7,7 +7,7 @@
 //
 // Changes: 
 // 1. Added rd field forwarding to WB stage  -  27/06/26
-// 2. Added output for PC+4 to be used in WB Stage  27-06-2026
+// 2. Added output for PC+4 to be used in WB Stage  - 27-06-2026
 //====================================================
 
 module id_stage(input clk, reset, reg_WE_WB, input [4:0] rd_reg_WB, input [31:0] Instr, pc, wr_data_WB, PC_4_in,

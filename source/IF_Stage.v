@@ -6,7 +6,7 @@
 // Last Updated: 27-06-2026
 //
 // Changes:
-// 1. Added output for PC+4 to be used in WB Stage
+// 1. Added output for PC+4 to be used in WB Stage - 27-06-2026
 //====================================================
 
 module if_stage(input clk, reset, en_low, input [1:0] pcSEL, input [31:0] PCImm, ALUResult, output [31:0] Instr, pc, PC_4);
