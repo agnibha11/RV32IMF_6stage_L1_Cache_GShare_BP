@@ -5,18 +5,22 @@
 // Revision    : v1.0
 // Last Updated: 27-06-2026
 //
+// Change: Added rd field forwarding to WB stage  -  27/06/26
 //====================================================
 
 module id_stage(input clk, reset, reg_WE_WB, input [4:0] rd_reg_WB, input [31:0] Instr, pc, wr_data_WB, 
-output  dmemWE, dmemRE, regWE, rs1SEL, rs2SEL, halt, output [4:0] ALUControl, output [2:0] dmemMode, output [1:0] regSEL, pcSEL, output [31:0] rd_out1, rd_out2, ImmData, pc_out);
+output  dmemWE, dmemRE, regWE, rs1SEL, rs2SEL, halt, output [4:0] ALUControl, rd_reg, output [2:0] dmemMode, output [1:0] regSEL, pcSEL, output [31:0] rd_out1, rd_out2, ImmData, pc_out);
 
 //ALUControl, rs1SEL, rs2SEL, ImmData, PC, pcSEL, rd_out1, rd_out2 to EX Stage
 //dmemWE, dmemRE, dmemMode to MEM Stage
-//regWE, regSEL to WB Stage
+//regWE, regSEL, rd_reg to WB Stage
 //halt to IF stage (directly)
 
 //Pass the Program Counter
 assign pc_out = pc;
+
+//pass the rd field to WB stage
+assign rd_reg = Instr[11:7];
 
 //Register File
 regfile REGFILE(
