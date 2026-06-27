@@ -1,20 +1,24 @@
 //====================================================
-// Project     : RISCV Single Cycle Processor
+// Project     : RV32IM 5 Stage Pipelined Processor
 // Author      : Agnibha Sarkar
 //
 // Revision    : v1.0
 // Last Updated: 27-06-2026
 //
-// Change: Added rd field forwarding to WB stage  -  27/06/26
+// Changes: 
+// 1. Added rd field forwarding to WB stage  -  27/06/26
+// 2. Added output for PC+4 to be used in WB Stage  27-06-2026
 //====================================================
 
-module id_stage(input clk, reset, reg_WE_WB, input [4:0] rd_reg_WB, input [31:0] Instr, pc, wr_data_WB, 
-output  dmemWE, dmemRE, regWE, rs1SEL, rs2SEL, halt, output [4:0] ALUControl, rd_reg, output [2:0] dmemMode, output [1:0] regSEL, pcSEL, output [31:0] rd_out1, rd_out2, ImmData, pc_out);
+module id_stage(input clk, reset, reg_WE_WB, input [4:0] rd_reg_WB, input [31:0] Instr, pc, wr_data_WB, PC_4_in,
+output  dmemWE, dmemRE, regWE, rs1SEL, rs2SEL, halt, output [4:0] ALUControl, rd_reg, output [2:0] dmemMode, output [1:0] regSEL, pcSEL, output [31:0] rd_out1, rd_out2, ImmData, pc_out, PC_4_out);
 
 //ALUControl, rs1SEL, rs2SEL, ImmData, PC, pcSEL, rd_out1, rd_out2 to EX Stage
 //dmemWE, dmemRE, dmemMode to MEM Stage
-//regWE, regSEL, rd_reg to WB Stage
+//regWE, regSEL, rd_reg, PC_4_out to WB Stage
 //halt to IF stage (directly)
+
+assign PC_4_out = PC_4_in;
 
 //Pass the Program Counter
 assign pc_out = pc;

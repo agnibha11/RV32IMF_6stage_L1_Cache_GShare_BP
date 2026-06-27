@@ -1,13 +1,15 @@
 //====================================================
-// Project     : RISCV Single Cycle Processor
+// Project     : RV32IM 5 Stage Pipelined Processor
 // Author      : Agnibha Sarkar
 //
 // Revision    : v1.0
 // Last Updated: 27-06-2026
 //
+// Changes:
+// 1. Added output for PC+4 to be used in WB Stage
 //====================================================
 
-module if_stage(input clk, reset, en_low, input [1:0] pcSEL, input [31:0] PCImm, ALUResult, output [31:0] Instr, pc);
+module if_stage(input clk, reset, en_low, input [1:0] pcSEL, input [31:0] PCImm, ALUResult, output [31:0] Instr, pc, PC_4);
 
 //pcSEL and ALUResult arrives from EXE stage, not MEM
 
@@ -53,6 +55,7 @@ adder PC4(
     .result(pc_4)
 );
 
-assign pc = pc_current; 
+assign pc = pc_current;
+assign PC_4 = pc_4; 
 
 endmodule
