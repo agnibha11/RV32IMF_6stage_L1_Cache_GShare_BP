@@ -19,6 +19,7 @@ wire [31:0] ImmData; // o/p of ImmGen carrying Immediate data
 wire [31:0] pc_4, pc_imm; // o/p of PC+4 and PC+Imm adders
 wire [31:0] mux_branch; // o/p of MUX selecting is branch taken or not
 
+/*
 //Program counter
 ff PC(
     .clk(clk),
@@ -27,9 +28,11 @@ ff PC(
     .q(pc_current),
     .en_low(halt)
 );
+*/
 
 assign pc = pc_current;
 
+/*
 //Register File
 regfile REGFILE(
     .clk(clk),
@@ -42,9 +45,11 @@ regfile REGFILE(
     .data_1(rd_out1),
     .data_2(rd_out2)
 );
+*/
 
 assign dmemWriteData = rd_out2; //Data to be written in DMEM
 
+/*
 // MUX for RS1/PC for ALU A input
 mux2 MUX_A(
     .B(pc_current),
@@ -61,7 +66,6 @@ mux2 MUX_B(
     .out(mux_rs2)
 );
 
-
 //ALU
 alu ALU(
     .A(mux_rs1),
@@ -69,6 +73,7 @@ alu ALU(
     .ALUControl(ALUControl),
     .Result(ALUResult)
 );
+*/
 
 //Write Back MUX
 mux4 MUX_WB(
@@ -80,6 +85,7 @@ mux4 MUX_WB(
     .out(wr_data)
 );
 
+/*
 //Branch taken or not MUX
 mux2 MUX_BR(
     .A(pc_4),
@@ -97,7 +103,9 @@ mux4 MUX_PC(
     .sel(pcSEL),
     .out(pc_next)
 );
+*/
 
+/*
 //PC + 4 adder
 adder PC4(
     .a(pc_current),
@@ -117,6 +125,6 @@ immgen IMMGEN(
     .Instr(Instr),
     .Imm(ImmData)
 );
-
+*/
 
 endmodule
