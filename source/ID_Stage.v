@@ -9,9 +9,10 @@
 // 1. Added rd field forwarding to WB stage  -  27/06/26
 // 2. Added output for PC+4 to be used in WB Stage  - 27-06-2026
 // 3. Added WB-ID Bypass for WB-ID RAW Hazard  -  27-06-2026
+// 4. Shifted WB-ID Hazard Detection logic to Forwarding Unit
 //====================================================
 
-module id_stage(input clk, reset, reg_WE_WB, input [4:0] rd_reg_WB, input [31:0] Instr, pc, wr_data_WB, PC_4_in,
+module id_stage(input clk, reset, reg_WE_WB, rs1_hazard, rs2_hazard, input [4:0] rd_reg_WB, input [31:0] Instr, pc, wr_data_WB, PC_4_in,
 output  dmemWE, dmemRE, regWE, rs1SEL, rs2SEL, halt, output [4:0] ALUControl, rd_reg, output [2:0] dmemMode, output [1:0] regSEL, pcSEL, output [31:0] rd_out1, rd_out2, ImmData, pc_out, PC_4_out);
 
 //ALUControl, rs1SEL, rs2SEL, ImmData, PC, pcSEL, rd_out1, rd_out2 to EX Stage
@@ -30,9 +31,8 @@ assign pc_out = pc;
 assign rd_reg = Instr[11:7];
 
 //WB-ID RAW Hazard Handling
-
-assign rd_out1 = ((Instr[19:15] == rd_reg_WB) && (reg_WE_WB) && (rd_reg_WB != 5'd0)) ? wr_data_WB : rd_out1_interim;
-assign rd_out2 = ((Instr[24:20] == rd_reg_WB) && (reg_WE_WB) && (rd_reg_WB != 5'd0)) ? wr_data_WB : rd_out2_interim;
+assign rd_out1 = (rs1_hazard) ? wr_data_WB : rd_out1_interim;
+assign rd_out2 = (rs2_hazard) ? wr_data_WB : rd_out2_interim;
 
 //Register File
 regfile REGFILE(
