@@ -13,7 +13,7 @@
 // 5. Shifted Branch resolution from EX to MEM  -  29-06-2026
 //====================================================
 
-module mem_stage(input clk, reset, dmemWE, dmemRE, mem_rs2_fwrd, input [2:0] dmemMode, input [31:0] data, ALUResult_in, PC_4_in, PC_Imm_in ImmData_in, wr_data_WB, input regWE_in, input [1:0] regSEL_in, pcSEL_in, input [4:0] rd_reg_in, rs2_in, output [31:0] ALUResult_out, PC_Imm_out, memData, PC_4_out, ImmData_out, output regWE_out, output [1:0] regSEL_out, pcSEL_out, output [4:0] rd_reg_out, rs2_out);
+module mem_stage(input clk, reset, dmemWE, dmemRE, mem_rs2_fwrd, input [2:0] dmemMode, input [31:0] data, ALUResult_in, PC_4_in, PC_Imm_in, ImmData_in, wr_data_WB, input regWE_in, input [1:0] regSEL_in, pcSEL_in, input [4:0] rd_reg_in, rs2_in, output [31:0] ALUResult_out, PC_Imm_out, memData, PC_4_out, ImmData_out, output regWE_out, output [1:0] regSEL_out, pcSEL_out, output [4:0] rd_reg_out, rs2_out);
 //Forward signals from previous stage
 
 //To WB Stage
