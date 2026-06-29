@@ -7,9 +7,10 @@
 //
 // Changes:
 // 1. Added output for PC+4 to be used in WB Stage - 27-06-2026
+// 2. Added OR gate for Bubble and Halt instruction - 29-06-2026
 //====================================================
 
-module if_stage(input clk, reset, en_low, input [1:0] pcSEL, input [31:0] PCImm, ALUResult, output [31:0] Instr, pc, PC_4);
+module if_stage(input clk, reset, en_low, bubble, input [1:0] pcSEL, input [31:0] PCImm, ALUResult, output [31:0] Instr, pc, PC_4);
 
 //pcSEL and ALUResult arrives from EXE stage, not MEM
 
@@ -21,13 +22,16 @@ instrmem imem(
     .rd_instr(Instr)
 );
 
+wire halt_pc;
+assign halt_pc = en_low || bubble;
+
 //Program Counter
 ff PC(
     .clk(clk),
     .reset(reset),
     .d(pc_next),
     .q(pc_current),
-    .en_low(en_low)
+    .en_low(halt_pc)
 );
 
 //PC select MUX
