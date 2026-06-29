@@ -76,6 +76,7 @@ alu ALU(
 */
 
 //Write Back MUX
+/*
 mux4 MUX_WB(
     .A(dmemData),
     .B(ALUResult),
@@ -84,6 +85,7 @@ mux4 MUX_WB(
     .sel(regSEL),
     .out(wr_data)
 );
+*/
 
 /*
 //Branch taken or not MUX
