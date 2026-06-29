@@ -25,6 +25,7 @@ assign ex_rs1_fwrd = (ex_mem_regWE && (ex_mem_rd != 0) && (ex_mem_rd == id_ex_rs
                      (mem_wb_regWE && (mem_wb_rd != 0) && (mem_wb_rd == id_ex_rs1)) ? MEMWB :
                      NoFWRD;
 
+
 //Hazard 1b and 2b (rs2)
 assign ex_rs2_fwrd = (ex_mem_regWE && (ex_mem_rd != 0) && (ex_mem_rd == id_ex_rs2)) ? EXMEM :
                      (mem_wb_regWE && (mem_wb_rd != 0) && (mem_wb_rd == id_ex_rs2)) ? MEMWB :
