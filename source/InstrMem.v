@@ -1,9 +1,9 @@
 //====================================================
-// Project     : RISCV Single Cycle Processor
+// Project     : RV32IM 5 Stage Pipelined Processor
 // Author      : Agnibha Sarkar
 //
 // Revision    : v1.0
-// Last Updated: 20-06-2026
+// First Updated: 20-06-2026
 //
 // Changes:
 // Instruction Memory size updated   20-06-2026
