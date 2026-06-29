@@ -10,6 +10,7 @@
 // 2. Added output for ImmData to be used in WB Stage  -  27-06-2026
 // 3. Added MUX of rs1/rs2 forwarding and Hazard Handling  -  29-06-2026
 // 4. Passed rs1, rs2 to next stage  - 29-06-2026
+// 5. Shifted Branch resolution from EX to MEM  -  29-06-2026
 //====================================================
 
 module ex_stage(input dmemWE_in, dmemRE_in, regWE_in, rs1SEL, rs2SEL, input [4:0] ALUControl, rd_reg_in, rs1_in, rs2_in, input [2:0] dmemMode_in, input [1:0] regSEL_in, pcSEL_in, rs1_fwrd, rs2_fwrd, input [31:0] rd_out1, rd_out2, ImmData_in, pc, PC_4_in, wr_data_WB, wr_data_MEM, output [31:0] ALUResult, pc_imm, rd_out2_out, PC_4_out, ImmData_out, output dmemWE_out, dmemRE_out, regWE_out, output [4:0] rd_reg_out, rs1_out, rs2_out, output [2:0] dmemMode_out, output [1:0] regSEL_out, pcSEL_out);
@@ -38,7 +39,7 @@ assign rd_reg_out = rd_reg_in;
 assign PC_4_out = PC_4_in;
 assign ImmData_out = ImmData_in;
 
-//To IF Stage (not staged)
+//To MEM Stage
 assign pcSEL_out = pcSEL_in;
 
 //Forwarding rs1/rs2
@@ -83,7 +84,4 @@ adder PCIMM(
     .result(pc_imm)
 );
 
-/* Branch resolution is performed in EX stage itself, so 
-PC+ImmData, ALUResult[0], and pcSEL is passed immediately to IF Stage
-*/
 endmodule
