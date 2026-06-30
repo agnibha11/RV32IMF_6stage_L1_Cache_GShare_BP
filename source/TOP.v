@@ -1,0 +1,357 @@
+//====================================================
+// Project     : RV32IM 5 Stage Pipelined Processor
+// Author      : Agnibha Sarkar
+//
+// Revision    : v1.0
+// First Updated: 30-06-2026
+//
+//====================================================
+
+module top(input clk, input reset);
+
+//Wires between ID and IF stage (unstaged)
+wire halt_ID;
+
+//Wires between Hazard Unit and IF stage (unstaged)
+wire bubble_HU;
+
+//Wires between MEM and IF Stage (unstaged)
+wire [1:0] pcSEL_MEM;
+wire [31:0] PCImm_MEM, ALUResult_MEM;
+
+//Wires between IF and IF/ID Reg
+wire [31:0] Instr_IF, pc_IF, PC_4_IF;
+
+//Wires between Hazard Unit and IF/ID, ID/EX, EX/MEM Reg
+wire flush_HU;
+
+//Wires between IF/ID reg and ID Stage
+wire [31:0] Instr_IFID, pc_IFID, PC_4_IFID;
+
+//Wires between WB and ID Stage/EX Stage (unstaged)
+wire reg_WE_WB;
+wire [4:0] rd_reg_WB;
+wire [31:0] wr_data_WB;
+
+//Wires between Forwarding Unit and ID Stage (unstaged)
+wire rs1_fwrd_FU, rs2_fwrd_FU;
+
+//Wires between ID Stage and ID/EX Reg
+wire dmemWE_ID, dmemRE_ID, regWE_ID, rs1SEL_ID, rs2SEL_ID;
+wire [4:0] ALUControl_ID, rd_reg_ID, rs1_out_ID, rs2_out_ID;
+wire [2:0] dmemMode_ID;
+wire [1:0] regSEL_ID, pcSEL_ID;
+wire [31:0] rd_out1_ID, rd_out2_ID, ImmData_ID, pc_out_ID, PC_4_out_ID;
+
+//Wires between MEM Stage and Hazard Unit (unstaged)
+wire ALUResult_0_MEM;
+
+//Wires from ID/EX Reg to EX Stage
+wire dmemWE_IDEX, dmemRE_IDEX, regWE_IDEX, rs1SEL_IDEX, rs2SEL_IDEX;
+wire [4:0] ALUControl_IDEX, rd_reg_IDEX, rs1_out_IDEX, rs2_out_IDEX;
+wire [2:0] dmemMode_IDEX;
+wire [1:0] regSEL_IDEX, pcSEL_IDEX;
+wire [31:0] rd_out1_IDEX, rd_out2_IDEX, ImmData_IDEX, pc_out_IDEX, PC_4_out_IDEX;
+
+//Wires between Forwarding Unit and EX Stage (unstaged)
+wire [1:0] rs1_fwrd_EXFU, rs2_fwrd_EXFU;
+
+//Wires between MEM stage and EX Stage (unstaged)
+wire [31:0] wr_data_MEM;
+
+//Wires from EX Stage to EX/MEM Reg
+wire [31:0] ALUResult_EX, pc_imm_EX, rd_out2_EX, PC_4_out_EX, ImmData_EX;
+wire dmemWE_EX, dmemRE_EX, regWE_EX;
+wire [4:0] rd_reg_EX, rs1_EX, rs2_EX;
+wire [2:0] dmemMode_EX;
+wire [1:0] regSEL_EX, pcSEL_EX;
+
+//Wires between EX/MEM Reg and MEM Stage
+wire [31:0] ALUResult_EXMEM, pc_imm_EXMEM, rd_out2_EXMEM, PC_4_out_EXMEM, ImmData_EXMEM;
+wire dmemWE_EXMEM, dmemRE_EXMEM, regWE_EXMEM;
+wire [4:0] rd_reg_EXMEM, rs1_EXMEM, rs2_EXMEM;
+wire [2:0] dmemMode_EXMEM;
+wire [1:0] regSEL_EXMEM, pcSEL_EXMEM;
+
+//Wires between Forwarding Unit and MEM Stage (unstaged)
+wire mem_rs2_fwrd_FU;
+
+//Wires between MEM Stage and MEM/WB Reg
+wire [31:0] PC_4_out_MEM, memData_MEM, ImmData_MEM;
+wire regWE_MEM;
+wire [1:0] regSEL_MEM;
+wire [4:0] rd_reg_MEM;
+
+//Wires from MEM/WB to Forwarding Unit (unstaged)
+wire [4:0] rd_reg_MEMWB;
+wire regWE_MEMWB;
+
+//Wires between MEM/WB Reg and WB Stage
+wire [31:0] ALUResult_MEMWB, memData_MEMWB, PC_4_out_MEMWB, ImmData_MEMWB;
+wire [1:0] regSEL_MEMWB;
+
+if_stage IF(
+    .clk(clk),
+    .reset(reset),
+    .en_low(halt_ID),
+    .bubble(bubble_HU),
+    .pcSEL(pcSEL_MEM),
+    .PCImm(PCImm_MEM),
+    .ALUResult(ALUResult_MEM),
+    .Instr(Instr_IF),
+    .pc(pc_IF),
+    .PC_4(PC_4_IF)
+);
+
+
+if_id IF_ID(
+    .clk(clk),
+    .reset(reset),
+    .flush(flush_HU),
+    .halt(halt_ID),
+    .bubble(bubble_HU),
+    .Instr_in(Instr_IF),
+    .pc_in(pc_IF),
+    .PC_4_in(PC_4_IF),
+    .Instr_out(Instr_IFID),
+    .pc_out(pc_IFID),
+    .PC_4_out(PC_4_IFID)
+);
+
+id_stage ID(
+    .clk(clk),
+    .reset(reset),
+    .reg_WE_WB(reg_WE_WB),
+    .rs1_fwrd(rs1_fwrd_FU),
+    .rs2_fwrd(rs2_fwrd_FU),
+    .bubble(bubble_HU),
+    .rd_reg_WB(rd_reg_WB),
+    .Instr(Instr_IFID),
+    .pc(pc_IFID),
+    .wr_data_WB(wr_data_WB),
+    .PC_4_in(PC_4_IFID),
+    .dmemWE(dmemWE_ID),
+    .dmemRE(dmemRE_ID),
+    .regWE(regWE_ID),
+    .rs1SEL(rs1SEL_ID),
+    .rs2SEL(rs2SEL_ID),
+    .halt(halt_ID),
+    .ALUControl(ALUControl_ID),
+    .rd_reg(rd_reg_ID),
+    .rs1_out(rs1_out_ID),
+    .rs2_out(rs2_out_ID),
+    .dmemMode(dmemMode_ID),
+    .regSEL(regSEL_ID),
+    .pcSEL(pcSEL_ID),
+    .rd_out1(rd_out1_ID),
+    .rd_out2(rd_out2_ID),
+    .ImmData(ImmData_ID),
+    .pc_out(pc_out_ID),
+    .PC_4_out(PC_4_out_ID)
+);
+
+hazardunit HAZARD(
+    .id_ex_memRE(dmemRE_IDEX),
+    .ALUResult_0(ALUResult_0_MEM),
+    .id_ex_rd(rd_reg_IDEX),
+    .if_id_rs1(rs1_out_ID),
+    .if_id_rs2(rs2_out_ID),
+    .pcSEL(pcSEL_MEM),
+    .bubble(bubble_HU),
+    .flush(flush_HU)
+);
+
+id_ex ID_EX(
+    .clk(clk),
+    .reset(reset),
+    .flush(flush_HU),
+    .dmemWE_in(dmemWE_ID),
+    .dmemRE_in(dmemRE_ID),
+    .regWE_in(regWE_ID),
+    .rs2SEL_in(rs2SEL_ID),
+    .rs1SEL_in(rs1SEL_ID),
+    .ALUControl_in(ALUControl_ID),
+    .rd_reg_in(rd_reg_ID),
+    .rs1_out_in(rs1_out_ID),
+    .rs2_out_in(rs2_out_ID),
+    .dmemMode_in(dmemMode_ID),
+    .regSEL_in(regSEL_ID),
+    .pcSEL_in(pcSEL_ID),
+    .rd_out1_in(rd_out1_ID),
+    .rd_out2_in(rd_out2_ID),
+    .ImmData_in(ImmData_ID),
+    .pc_in(pc_out_ID),
+    .PC_4_in(PC_4_out_ID),
+    .dmemWE_out(dmemWE_IDEX),
+    .dmemRE_out(dmemRE_IDEX),
+    .regWE_out(regWE_IDEX),
+    .rs2SEL_out(rs2SEL_IDEX),
+    .rs1SEL_out(rs1SEL_IDEX),
+    .ALUControl_out(ALUControl_IDEX),
+    .rd_reg_out(rd_reg_IDEX),
+    .rs1_out_out(rs1_out_IDEX),
+    .rs2_out_out(rs2_out_IDEX),
+    .dmemMode_out(dmemMode_IDEX),
+    .regSEL_out(regSEL_IDEX),
+    .pcSEL_out(pcSEL_IDEX),
+    .rd_out1_out(rd_out1_IDEX),
+    .rd_out2_out(rd_out2_IDEX),
+    .ImmData_out(ImmData_IDEX),
+    .pc_out(pc_out_IDEX),
+    .PC_4_out(PC_4_out_IDEX)
+);
+
+ex_stage EX(
+    .dmemWE_in(dmemWE_IDEX),
+    .dmemRE_in(dmemRE_IDEX),
+    .regWE_in(regWE_IDEX),
+    .rs1SEL(rs1SEL_IDEX),
+    .rs2SEL(rs2SEL_IDEX),
+    .ALUControl(ALUControl_IDEX),
+    .rd_reg_in(rd_reg_IDEX),
+    .rs1_in(rs1_out_IDEX),
+    .rs2_in(rs2_out_IDEX),
+    .dmemMode_in(dmemMode_IDEX),
+    .regSEL_in(regSEL_IDEX),
+    .pcSEL_in(pcSEL_IDEX),
+    .rs1_fwrd(rs1_fwrd_EXFU),
+    .rs2_fwrd(rs2_fwrd_EXFU),
+    .rd_out1(rd_out1_IDEX),
+    .rd_out2(rd_out2_IDEX),
+    .ImmData_in(ImmData_IDEX),
+    .pc(pc_out_IDEX),
+    .PC_4_in(PC_4_out_IDEX),
+    .wr_data_WB(wr_data_WB),
+    .wr_data_MEM(wr_data_MEM),
+    .ALUResult(ALUResult_EX),
+    .pc_imm(pc_imm_EX),
+    .rd_out2_out(rd_out2_EX),
+    .PC_4_out(PC_4_out_EX),
+    .ImmData_out(ImmData_EX),
+    .dmemWE_out(dmemWE_EX),
+    .dmemRE_out(dmemRE_EX),
+    .regWE_out(regWE_EX),
+    .rd_reg_out(rd_reg_EX),
+    .rs1_out(rs1_EX),
+    .rs2_out(rs2_EX),
+    .dmemMode_out(dmemMode_EX),
+    .regSEL_out(regSEL_EX),
+    .pcSEL_out(pcSEL_EX)
+);
+
+ex_mem EX_MEM(
+    .clk(clk),
+    .reset(reset),
+    .flush(flush_HU),
+    .ALUResult_in(ALUResult_EX),
+    .pc_imm_in(pc_imm_EX),
+    .rd_out2_in(rd_out2_EX),
+    .PC_4_in(PC_4_out_EX),
+    .ImmData_in(ImmData_EX),
+    .dmemWE_in(dmemWE_EX),
+    .dmemRE_in(dmemRE_EX),
+    .regWE_in(regWE_EX),
+    .rd_reg_in(rd_reg_EX),
+    .rs1_in(rs1_EX),
+    .rs2_in(rs2_EX),
+    .dmemMode_in(dmemMode_EX),
+    .regSEL_in(regSEL_EX),
+    .pcSEL_in(pcSEL_EX),
+    .ALUResult_out(ALUResult_EXMEM),
+    .pc_imm_out(pc_imm_EXMEM),
+    .rd_out2_out(rd_out2_EXMEM),
+    .PC_4_out(PC_4_out_EXMEM),
+    .ImmData_out(ImmData_EXMEM),
+    .dmemWE_out(dmemWE_EXMEM),
+    .dmemRE_out(dmemRE_EXMEM),
+    .regWE_out(regWE_EXMEM),
+    .rd_reg_out(rd_reg_EXMEM),
+    .rs1_out(rs1_EXMEM),
+    .rs2_out(rs2_EXMEM),
+    .dmemMode_out(dmemMode_EXMEM),
+    .regSEL_out(regSEL_EXMEM),
+    .pcSEL_out(pcSEL_EXMEM)
+);
+
+mem_stage MEM(
+    .clk(clk),
+    .reset(reset),
+    .dmemWE(dmemWE_EXMEM),
+    .dmemRE(dmemRE_EXMEM),
+    .mem_rs2_fwrd(mem_rs2_fwrd_FU),
+    .dmemMode(dmemMode_EXMEM),
+    .data(rd_out2_EXMEM),
+    .ALUResult_in(ALUResult_EXMEM),
+    .PC_4_in(PC_4_out_EXMEM),
+    .PC_Imm_in(pc_imm_EXMEM),
+    .ImmData_in(ImmData_EXMEM),
+    .wr_data_WB(wr_data_WB),
+    .regWE_in(regWE_EXMEM),
+    .regSEL_in(regSEL_EXMEM),
+    .pcSEL_in(pcSEL_EXMEM),
+    .rd_reg_in(rd_reg_EXMEM),
+    .ALUResult_out(ALUResult_MEM),
+    .PC_Imm_out(PCImm_MEM),
+    .memData(memData_MEM),
+    .PC_4_out(PC_4_out_MEM),
+    .ImmData_out(ImmData_MEM),
+    .wr_data(wr_data_MEM),
+    .regWE_out(regWE_MEM),
+    .regSEL_out(regSEL_MEM),
+    .pcSEL_out(pcSEL_MEM),
+    .rd_reg_out(rd_reg_MEM)
+);
+
+assign ALUResult_0_MEM = ALUResult_EXMEM[0];
+
+forwardunit FORWARD(
+    .ex_mem_rd(rd_reg_EXMEM),
+    .mem_wb_rd(rd_reg_MEMWB),
+    .id_ex_rs1(rs1_out_IDEX),
+    .id_ex_rs2(rs2_out_IDEX),
+    .if_id_rs1(rs1_out_ID),
+    .if_id_rs2(rs2_out_ID),
+    .ex_mem_rs2(rs2_EXMEM),
+    .ex_mem_regWE(regWE_EXMEM),
+    .mem_wb_regWE(regWE_MEMWB),
+    .ex_rs1_fwrd(rs1_fwrd_EXFU),
+    .ex_rs2_fwrd(rs2_fwrd_EXFU),
+    .id_rs1_fwrd(rs1_fwrd_FU),
+    .id_rs2_fwrd(rs2_fwrd_FU),
+    .mem_rs2_fwrd(mem_rs2_fwrd_FU)
+);
+
+mem_wb MEM_WB(
+    .clk(clk),
+    .reset(reset),
+    .ALUResult_in(ALUResult_MEM),
+    .memData_in(memData_MEM),
+    .PC_4_in(PC_4_out_MEM),
+    .ImmData_in(ImmData_MEM),
+    .regWE_in(regWE_MEM),
+    .regSEL_in(regSEL_MEM),
+    .rd_reg_in(rd_reg_MEM),
+    .ALUResult_out(ALUResult_MEMWB),
+    .memData_out(memData_MEMWB),
+    .PC_4_out(PC_4_out_MEMWB),
+    .ImmData_out(ImmData_MEMWB),
+    .regWE_out(regWE_MEMWB),
+    .regSEL_out(regSEL_MEMWB),
+    .rd_reg_out(rd_reg_MEMWB)
+);
+
+
+wb_stage WB(
+    .regWE_in(regWE_MEMWB),
+    .regSEL(regSEL_MEMWB),
+    .rd_reg_in(rd_reg_MEMWB),
+    .ALUResult(ALUResult_MEMWB),
+    .dmemData(memData_MEMWB),
+    .ImmData(ImmData_MEMWB),
+    .PC_4(PC_4_out_MEMWB),
+    .regWE_out(reg_WE_WB),
+    .rd_reg_out(rd_reg_WB),
+    .wr_data(wr_data_WB)
+);
+
+endmodule
