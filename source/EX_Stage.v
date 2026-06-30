@@ -13,7 +13,8 @@
 // 5. Shifted Branch resolution from EX to MEM  -  29-06-2026
 //====================================================
 
-module ex_stage(input dmemWE_in, dmemRE_in, regWE_in, rs1SEL, rs2SEL, input [4:0] ALUControl, rd_reg_in, rs1_in, rs2_in, input [2:0] dmemMode_in, input [1:0] regSEL_in, pcSEL_in, rs1_fwrd, rs2_fwrd, input [31:0] rd_out1, rd_out2, ImmData_in, pc, PC_4_in, wr_data_WB, wr_data_MEM, output [31:0] ALUResult, pc_imm, rd_out2_out, PC_4_out, ImmData_out, output dmemWE_out, dmemRE_out, regWE_out, output [4:0] rd_reg_out, rs1_out, rs2_out, output [2:0] dmemMode_out, output [1:0] regSEL_out, pcSEL_out);
+module ex_stage(input dmemWE_in, dmemRE_in, regWE_in, rs1SEL, rs2SEL, input [4:0] ALUControl, rd_reg_in, rs1_in, rs2_in, input [2:0] dmemMode_in, input [1:0] regSEL_in, pcSEL_in, rs1_fwrd, rs2_fwrd, input [31:0] rd_out1, rd_out2, ImmData_in, pc, PC_4_in, wr_data_WB, wr_data_MEM, 
+output [31:0] ALUResult, pc_imm, rd_out2_out, PC_4_out, ImmData_out, output dmemWE_out, dmemRE_out, regWE_out, output [4:0] rd_reg_out, rs1_out, rs2_out, output [2:0] dmemMode_out, output [1:0] regSEL_out, pcSEL_out);
 
 wire [31:0] mux_rs1, mux_rs2;
 
