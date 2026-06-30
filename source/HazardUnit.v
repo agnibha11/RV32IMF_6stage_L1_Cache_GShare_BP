@@ -5,8 +5,10 @@
 // Revision    : v1.0
 // First Updated: 29-06-2026
 //
+// Changes:
+// 1. Removed jump port declaration
 //====================================================
-module hazardunit(input id_ex_memRE, ALUResult_0, jump, input [4:0] id_ex_rd, if_id_rs1, if_id_rs2, input [1:0] pcSEL, output bubble, flush);
+module hazardunit(input id_ex_memRE, ALUResult_0, input [4:0] id_ex_rd, if_id_rs1, if_id_rs2, input [1:0] pcSEL, output bubble, flush);
 
 assign bubble = (id_ex_memRE && (id_ex_rd != 0) && (id_ex_rd == if_id_rs1 || id_ex_rd == if_id_rs2));
 
