@@ -13,12 +13,12 @@ module id_ex(
     input [4:0] ALUControl_in, rd_reg_in, rs1_out_in, rs2_out_in,
     input [2:0] dmemMode_in, 
     input [1:0] regSEL_in, pcSEL_in,
-    input [31:0] rd_out1_in, rd_out2_in, ImmData_in, pc_in, PC_4_in;
+    input [31:0] rd_out1_in, rd_out2_in, ImmData_in, pc_in, PC_4_in,
     output reg dmemWE_out, dmemRE_out, regWE_out, rs1SEL_out, rs2SEL_out, 
     output reg [4:0] ALUControl_out, rd_reg_out, rs1_out_out, rs2_out_out,
     output reg [2:0] dmemMode_out, 
     output reg [1:0] regSEL_out, pcSEL_out,
-    output reg [31:0] rd_out1_out, rd_out2_out, ImmData_out, pc_out, PC_4_out;
+    output reg [31:0] rd_out1_out, rd_out2_out, ImmData_out, pc_out, PC_4_out
 );
 
 always @(posedge clk or posedge reset) begin
