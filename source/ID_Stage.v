@@ -11,9 +11,10 @@
 // 3. Added WB-ID Bypass for WB-ID RAW Hazard  -  27-06-2026
 // 4. Shifted WB-ID Hazard Detection logic to Forwarding Unit  - 29-06-2026
 // 5. Passed rs1, rs2 to next stage  - 29-06-2026
+// 6. Added bubble input from Hazard Unit  -  30-06-2026
 //====================================================
 
-module id_stage(input clk, reset, reg_WE_WB, rs1_fwrd, rs2_fwrd, input [4:0] rd_reg_WB, input [31:0] Instr, pc, wr_data_WB, PC_4_in,
+module id_stage(input clk, reset, reg_WE_WB, rs1_fwrd, rs2_fwrd, bubble, input [4:0] rd_reg_WB, input [31:0] Instr, pc, wr_data_WB, PC_4_in,
 output  dmemWE, dmemRE, regWE, rs1SEL, rs2SEL, halt, output [4:0] ALUControl, rd_reg, rs1_out, rs2_out, output [2:0] dmemMode, output [1:0] regSEL, pcSEL, output [31:0] rd_out1, rd_out2, ImmData, pc_out, PC_4_out);
 
 //ALUControl, rs1SEL, rs2SEL, ImmData, PC, pcSEL, rd_out1, rd_out2 to EX Stage
@@ -61,6 +62,7 @@ immgen IMMGEN(
 //Control Unit
 controlunit CTRLUNIT(
     .Instr(Instr),
+    .bubble(bubble),
     .ALUControl(ALUControl),
     .dmemMode(dmemMode),
     .regSEL(regSEL),
