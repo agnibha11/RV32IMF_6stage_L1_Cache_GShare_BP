@@ -32,18 +32,12 @@ lbu x27,5(x23)
 sh x4,8(x23)
 lh x28,8(x23)
 lhu x29,8(x23)
-
-# Store forwarding
 add x5,x1,x2
 sw x5,12(x23)
 lw x6,12(x23)
 add x7,x6,x1
-
-# Load-use
 lw x8,0(x23)
 add x9,x8,x1
-
-# Branches
 beq x1,x2,L1
 addi x30,x0,111
 L1:
@@ -62,8 +56,6 @@ L5:
 bgeu x3,x1,L6
 addi x30,x0,666
 L6:
-
-# Jumps
 jal x31,L7
 addi x5,x0,999
 L7:

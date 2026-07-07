@@ -5,22 +5,33 @@
 // Revision    : v1.0
 // First Updated: 30-06-2026
 //
+// Changes:
+// - Added new IF1 and IF2 Stages for Cache  -  07-07-2026
 //====================================================
 
 module top(input clk, input reset);
 
-//Wires between ID and IF stage (unstaged)
+//Wires between ID and IF1 stage (unstaged)
 wire halt_ID;
 
-//Wires between Hazard Unit and IF stage (unstaged)
+//Wires between Hazard Unit and IF1 stage (unstaged)
 wire bubble_HU;
 
-//Wires between MEM and IF Stage (unstaged)
+//Wires between MEM and IF1 Stage (unstaged)
 wire [1:0] pcSEL_MEM;
 wire [31:0] PCImm_MEM, ALUResult_MEM;
 
-//Wires between IF and IF/ID Reg
-wire [31:0] Instr_IF, pc_IF, PC_4_IF;
+//Wires between IF1 Stage and IF1/IF2 Reg
+wire [31:0] pc_IF1, PC_4_IF1;
+
+//Wires between IF1 Stage and IF2 Stage
+wire [259:0] cache_data_IF1;
+
+//Wires between IF1/IF2 Reg and IF2 Stage
+wire [31:0] pc_IF1IF2, PC_4_IF1IF2;
+
+//Wires between IF2 and IF/ID Reg
+wire [31:0] Instr_IF2, pc_IF2, PC_4_IF2;
 
 //Wires between Hazard Unit and IF/ID, ID/EX, EX/MEM Reg
 wire flush_HU;
@@ -90,7 +101,7 @@ wire regWE_MEMWB;
 wire [31:0] ALUResult_MEMWB, memData_MEMWB, PC_4_out_MEMWB, ImmData_MEMWB;
 wire [1:0] regSEL_MEMWB;
 
-if_stage IF(
+if1_stage IF1(
     .clk(clk),
     .reset(reset),
     .en_low(halt_ID),
@@ -98,9 +109,29 @@ if_stage IF(
     .pcSEL(pcSEL_MEM),
     .PCImm(PCImm_MEM),
     .ALUResult(ALUResult_MEM),
-    .Instr(Instr_IF),
-    .pc(pc_IF),
-    .PC_4(PC_4_IF)
+    .cache_data(cache_data_IF1),
+    .pc(pc_IF1),
+    .PC_4(PC_4_IF1)
+);
+
+if1_if2 IF1_IF2(
+    .clk(clk),
+    .reset(reset),
+    .pc_in(pc_IF1),
+    .PC_4_in(PC_4_IF1),
+    .pc_out(pc_IF1IF2),
+    .PC_4_out(PC_4_IF1IF2)
+);
+
+if2_stage IF2(
+    .clk(clk),
+    .reset(reset),
+    .pc_in(pc_IF1IF2),
+    .PC_4_in(PC_4_IF1IF2),
+    .cache_data(cache_data_IF1),
+    .pc_out(pc_IF2),
+    .PC_4_out(PC_4_IF2),
+    .Instr(Instr_IF2)
 );
 
 
@@ -110,9 +141,9 @@ if_id IF_ID(
     .flush(flush_HU),
     .halt(halt_ID),
     .bubble(bubble_HU),
-    .Instr_in(Instr_IF),
-    .pc_in(pc_IF),
-    .PC_4_in(PC_4_IF),
+    .Instr_in(Instr_IF2),
+    .pc_in(pc_IF2),
+    .PC_4_in(PC_4_IF2),
     .Instr_out(Instr_IFID),
     .pc_out(pc_IFID),
     .PC_4_out(PC_4_IFID)

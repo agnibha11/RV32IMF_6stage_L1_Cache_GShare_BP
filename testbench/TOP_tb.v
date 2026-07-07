@@ -47,7 +47,7 @@ module top_tb;
         end
 
         $display("========================================");
-        $display("Final PC = %h", DUT.IF.pc);
+        $display("Final PC = %h", DUT.IF1.pc);
         $display("========================================");
 
         // Print data memory as 32-bit words, little-endian
