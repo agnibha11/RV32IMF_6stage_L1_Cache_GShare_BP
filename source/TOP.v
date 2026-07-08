@@ -7,11 +7,12 @@
 //
 // Changes:
 // - Added new IF1 and IF2 Stages for Cache  -  07-07-2026
+// - Implemented full Instruction Cache control  -  08-07-2026
 //====================================================
 
 module top(input clk, input reset);
 
-//Wires between ID and IF1 stage (unstaged)
+//Wires between ID and IF1 Stage and IF2 Stage (unstaged)
 wire halt_ID;
 
 //Wires between Hazard Unit and IF1 stage (unstaged)
@@ -25,7 +26,9 @@ wire [31:0] PCImm_MEM, ALUResult_MEM;
 wire [31:0] pc_IF1, PC_4_IF1;
 
 //Wires between IF1 Stage and IF2 Stage
-wire [259:0] cache_data_IF1;
+wire [259:0] cache_data_IF1, cache_update_IF2;
+wire cache_miss_IF2, cacheWE_IF2;
+wire [4:0] cache_wr_index_IF2;
 
 //Wires between IF1/IF2 Reg and IF2 Stage
 wire [31:0] pc_IF1IF2, PC_4_IF1IF2;
@@ -106,9 +109,13 @@ if1_stage IF1(
     .reset(reset),
     .en_low(halt_ID),
     .bubble(bubble_HU),
+    .cache_miss(cache_miss_IF2),
+    .cache_we(cacheWE_IF2),
+    .cache_wr_index(cache_wr_index_IF2),
     .pcSEL(pcSEL_MEM),
     .PCImm(PCImm_MEM),
     .ALUResult(ALUResult_MEM),
+    .cache_update(cache_update_IF2),
     .cache_data(cache_data_IF1),
     .pc(pc_IF1),
     .PC_4(PC_4_IF1)
@@ -117,6 +124,8 @@ if1_stage IF1(
 if1_if2 IF1_IF2(
     .clk(clk),
     .reset(reset),
+    .stall(cache_miss_IF2),
+    .flush(flush_HU),
     .pc_in(pc_IF1),
     .PC_4_in(PC_4_IF1),
     .pc_out(pc_IF1IF2),
@@ -126,9 +135,15 @@ if1_if2 IF1_IF2(
 if2_stage IF2(
     .clk(clk),
     .reset(reset),
+    .halt(halt_ID),
+    .flush(flush_HU),
     .pc_in(pc_IF1IF2),
     .PC_4_in(PC_4_IF1IF2),
     .cache_data(cache_data_IF1),
+    .cache_miss(cache_miss_IF2),
+    .cacheWE(cacheWE_IF2),
+    .cache_update(cache_update_IF2),
+    .cache_wr_index(cache_wr_index_IF2),
     .pc_out(pc_IF2),
     .PC_4_out(PC_4_IF2),
     .Instr(Instr_IF2)

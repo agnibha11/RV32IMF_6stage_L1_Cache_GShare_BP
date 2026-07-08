@@ -30,7 +30,7 @@ module top_tb;
         reset = 0;
 
         // Run processor
-        #3000; 
+        #5000000; 
 
         // Print register file
         $display("");
