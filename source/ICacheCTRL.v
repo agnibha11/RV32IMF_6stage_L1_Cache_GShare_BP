@@ -4,12 +4,13 @@
 //
 // Revision    : v1.0
 // First Updated: 07-07-2026
+
 //
 // Changes:
 // - Added support for HALT, to keep FSM in IDLE forever  -  08-06-2026
+// - Added support for flush when branch taken  -  08-06-2026
 //====================================================
-
-module icache_ctrl(input clk, reset, halt, input [31:0] pc, input [259:0] cache_data, input [255:0] imem_data,
+module icache_ctrl(input clk, reset, halt, flush, input [31:0] pc, input [259:0] cache_data, input [255:0] imem_data,
 output reg [31:0] Instr, imem_addr, output reg cache_miss, imemRE, cacheWE, output reg [4:0] cache_wr_index, output reg [259:0] cache_refill);
 
 localparam [31:0] NOP = 32'h00000000; 
@@ -48,6 +49,8 @@ always @(*) begin
         NORUN: begin
             Instr = NOP;
             cache_miss = 1'b0;
+            imemRE = 1'b0;
+            cacheWE = 1'b0;
         end
         IDLE: begin
             cacheWE = 1'b0; // Since in IDLE, so wont write to cache in next cycle
@@ -58,9 +61,16 @@ always @(*) begin
             end
             else begin
                 Instr = NOP; //Inject NOP into ID Stage
-                cache_miss = 1'b1; //To induce a stall
-                imemRE = 1'b1; //Prepare the IMEM for read in next cycle
-                imem_addr = block_base_addr;
+                //flush has higher priority over cache_miss
+                if(!flush) begin
+                    cache_miss = 1'b1; //To induce a stall
+                    imemRE = 1'b1; //Prepare the IMEM for read in next cycle
+                    imem_addr = block_base_addr;
+                end
+                else begin
+                    cache_miss = 1'b0;
+                    imemRE = 1'b0;
+                end
             end
         end
         REFILL: begin
@@ -86,7 +96,7 @@ end
 
 // Cache Controller FSM updates
 always @(posedge clk or posedge reset) begin
-    if(reset)
+    if(reset || flush)
         state <= NORUN;  
     else begin
         case(state)
