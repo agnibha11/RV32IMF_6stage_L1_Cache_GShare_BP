@@ -4,9 +4,13 @@
 //
 // Revision    : v1.0
 // First Updated: 07-07-2026
+//
+// Changes:
+// - Added Instruction Cache SRAM memory  -  08-07-2026
 //====================================================
 
-module if1_stage(input clk, reset, en_low, bubble, cache_miss, input [1:0] pcSEL, input [31:0] PCImm, ALUResult, input [259:0] cache_update, output [31:0] pc, PC_4, output [259:0] cache_data);
+module if1_stage(input clk, reset, en_low, bubble, cache_miss, cache_we, input [1:0] pcSEL, input[4:0] cache_wr_index, input [31:0] PCImm, ALUResult, input [259:0] cache_update, 
+output [31:0] pc, PC_4, output [259:0] cache_data);
 
 //pcSEL and ALUResult arrives from MEM Stage
 
@@ -53,5 +57,14 @@ assign pc = pc_current;
 assign PC_4 = pc_4; 
 
 //Cache Memory (SRAM)
+icache_mem ICACHE(
+    .clk(clk),
+    .reset(reset),
+    .we(cache_we),
+    .rd_index(pc_current[9:5]),
+    .wr_index(cache_wr_index),
+    .wr_data(cache_update),
+    .rd_data(cache_data)
+);
 
 endmodule
