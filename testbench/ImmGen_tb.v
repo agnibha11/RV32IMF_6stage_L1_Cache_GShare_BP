@@ -1,319 +1,169 @@
 `timescale 1ns/1ps
+//====================================================
+// Project     : RV32IM 5 Stage Pipelined Processor
+// Testbench    : instrmem_tb
+//
+// Verifies the modified instruction memory that returns a full
+// 8-word (32-byte) block on a synchronous, re-gated read.
+//
+// Method:
+//   * Loads the SAME split_instructions.dat (byte-per-line, little
+//     endian) into a golden byte array.
+//   * Auto-detects how much of the 8 KB is populated.
+//   * Sweeps every 32-byte block base across the populated region,
+//     pulses re, waits one clock (synchronous read), and compares all
+//     8 words of rd_instr against the golden block it assembles the
+//     same way the DUT does: word = {mem[b+3],mem[b+2],mem[b+1],mem[b]}.
+//   * Also checks reset clears the output and that re=0 holds it.
+// Prints PASS/FAIL per block (and per mismatching word) with a summary.
+//====================================================
 
-module immgen_tb;
+module instrmem_tb;
 
-reg  [31:0] Instr;
-wire [31:0] Imm;
+    localparam DATA_PATH = "../programs/split_instructions.dat"; // same file the DUT loads
 
-// DUT
-immgen dut (
-    .Instr(Instr),
-    .Imm(Imm)
-);
+    reg          clk, reset, re;
+    reg  [31:0]  Addr;
+    wire [255:0] rd_instr;
 
-// Statistics
-integer test_count;
-integer pass_count;
-integer fail_count;
-integer i;
+    // ---- DUT ----
+    instrmem dut(
+        .clk(clk), .reset(reset), .re(re),
+        .Addr(Addr), .rd_instr(rd_instr)
+    );
 
-// Random helper
-reg [31:0] r;
+    // ---- golden byte memory (mirror of the file) ----
+    reg [7:0] gold [0:8191];
 
-// Temporary values
-reg [11:0] imm12;
-reg [12:0] imm13;
-reg [19:0] imm20;
-reg [20:0] imm21;
-reg [31:0] expected;
-reg [31:0] instr_tmp;
+    integer i, b, w;
+    integer last_byte, num_blocks;
+    integer test_count, pass_count, fail_count, word_fail;
+    reg [255:0] exp_block;
+    reg [31:0]  exp_word, got_word;
+    reg         block_ok;
 
-// -------------------------------
-// Encode helpers
-// -------------------------------
+    // assemble the expected 32-bit little-endian word at byte address a
+    function [31:0] gword;
+        input integer a;
+        begin
+            gword = {gold[a+3], gold[a+2], gold[a+1], gold[a]};
+        end
+    endfunction
 
-function [31:0] encode_i;
-    input [11:0] imm;
-    input [4:0]  rs1;
-    input [2:0]  funct3;
-    input [4:0]  rd;
-    input [6:0]  opcode;
-    begin
-        encode_i = {imm, rs1, funct3, rd, opcode};
-    end
-endfunction
+    // ---- clock ----
+    initial clk = 0;
+    always #5 clk = ~clk;
 
-function [31:0] encode_s;
-    input [11:0] imm;
-    input [4:0]  rs2;
-    input [4:0]  rs1;
-    input [2:0]  funct3;
-    input [6:0]  opcode;
-    begin
-        encode_s = {imm[11:5], rs2, rs1, funct3, imm[4:0], opcode};
-    end
-endfunction
+    // ---- one block read + check ----
+    task read_and_check;
+        input integer base;
+        begin
+            @(negedge clk);
+            Addr = base;
+            re   = 1'b1;
+            @(posedge clk);       // synchronous read latches here
+            #1;
 
-function [31:0] encode_b;
-    input [12:0] imm;
-    input [4:0]  rs2;
-    input [4:0]  rs1;
-    input [2:0]  funct3;
-    input [6:0]  opcode;
-    begin
-        encode_b = {imm[12], imm[10:5], rs2, rs1, funct3, imm[4:1], imm[11], opcode};
-    end
-endfunction
+            // build expected block: word k at bits [k*32 +: 32]
+            for (w = 0; w < 8; w = w + 1)
+                exp_block[w*32 +: 32] = gword(base + w*4);
 
-function [31:0] encode_u;
-    input [19:0] imm;
-    input [4:0]  rd;
-    input [6:0]  opcode;
-    begin
-        encode_u = {imm, rd, opcode};
-    end
-endfunction
+            test_count = test_count + 1;
+            block_ok   = (rd_instr === exp_block);
 
-function [31:0] encode_j;
-    input [20:0] imm;
-    input [4:0]  rd;
-    input [6:0]  opcode;
-    begin
-        encode_j = {imm[20], imm[10:1], imm[11], imm[19:12], rd, opcode};
-    end
-endfunction
+            if (block_ok) begin
+                pass_count = pass_count + 1;
+                $display("PASS  block @%0h  (words %h_%h_%h_%h_%h_%h_%h_%h)",
+                         base,
+                         rd_instr[7*32 +: 32], rd_instr[6*32 +: 32],
+                         rd_instr[5*32 +: 32], rd_instr[4*32 +: 32],
+                         rd_instr[3*32 +: 32], rd_instr[2*32 +: 32],
+                         rd_instr[1*32 +: 32], rd_instr[0*32 +: 32]);
+            end else begin
+                fail_count = fail_count + 1;
+                $display("FAIL  block @%0h", base);
+                for (w = 0; w < 8; w = w + 1) begin
+                    exp_word = exp_block[w*32 +: 32];
+                    got_word = rd_instr[w*32 +: 32];
+                    if (exp_word !== got_word)
+                        $display("      word %0d (byte @%0h): exp=%h got=%h",
+                                 w, base + w*4, exp_word, got_word);
+                end
+            end
+        end
+    endtask
 
-// -------------------------------
-// Expected-value helpers
-// -------------------------------
+    initial begin
+        $dumpfile("instrmem_tb.vcd");
+        $dumpvars(0, instrmem_tb);
 
-function [31:0] sext12;
-    input [11:0] imm;
-    begin
-        sext12 = {{20{imm[11]}}, imm};
-    end
-endfunction
+        test_count = 0; pass_count = 0; fail_count = 0;
 
-function [31:0] sext13;
-    input [12:0] imm;
-    begin
-        sext13 = {{19{imm[12]}}, imm};
-    end
-endfunction
+        // load our own golden copy of the same file
+        for (i = 0; i < 8192; i = i + 1) gold[i] = 8'hxx;
+        $readmemh(DATA_PATH, gold);
 
-function [31:0] sext21;
-    input [20:0] imm;
-    begin
-        sext21 = {{11{imm[20]}}, imm};
-    end
-endfunction
+        // find last populated byte
+        last_byte = -1;
+        for (i = 0; i < 8192; i = i + 1)
+            if (gold[i] !== 8'hxx) last_byte = i;
 
-// -------------------------------
-// Scoreboard task
-// -------------------------------
+        if (last_byte < 0) begin
+            $display("ERROR: %0s appears empty / not found. Nothing to test.", DATA_PATH);
+            $finish;
+        end
 
-task check;
-    input [31:0] instr_val;
-    input [31:0] exp_val;
-    begin
+        num_blocks = (last_byte >> 5) + 1;   // ceil over 32-byte blocks
+        $display("Loaded program: last byte @%0d  ->  %0d block(s) to check", last_byte, num_blocks);
+
+        // ---------- reset check ----------
+        reset = 1; re = 0; Addr = 0;
+        @(posedge clk); #1;
         test_count = test_count + 1;
-        Instr = instr_val;
-        #1; // settle combinational logic
-
-        if (Imm !== exp_val) begin
-            fail_count = fail_count + 1;
-            $display("FAIL test=%0d opcode=%b instr=%h exp=%h got=%h time=%0t",
-                     test_count, Instr[6:0], Instr, exp_val, Imm, $time);
-        end
-        else begin
+        if (rd_instr === 256'b0) begin
             pass_count = pass_count + 1;
-            $display("PASS test=%0d opcode=%b instr=%h imm=%h",
-                     test_count, Instr[6:0], Instr, Imm);
+            $display("PASS  reset clears rd_instr");
+        end else begin
+            fail_count = fail_count + 1;
+            $display("FAIL  reset: rd_instr=%h (expected 0)", rd_instr);
         end
+        @(negedge clk); reset = 0;
+
+        // ---------- sweep every populated block ----------
+        for (b = 0; b < num_blocks; b = b + 1)
+            read_and_check(b * 32);
+
+        // ---------- re=0 hold check ----------
+        // do a valid read, then deassert re and change Addr; output must hold
+        read_and_check(0);                       // leaves a known block on the bus
+        @(negedge clk);
+        re   = 1'b0;
+        Addr = 32'h0000_0100;                    // change address, but re=0
+        exp_block = rd_instr;                    // remember current output
+        @(posedge clk); #1;
+        test_count = test_count + 1;
+        if (rd_instr === exp_block) begin
+            pass_count = pass_count + 1;
+            $display("PASS  re=0 holds previous block");
+        end else begin
+            fail_count = fail_count + 1;
+            $display("FAIL  re=0 did not hold: was=%h now=%h", exp_block, rd_instr);
+        end
+
+        // ---------- summary ----------
+        $display("--------------------------------------------------");
+        $display("INSTRUCTION MEMORY (block read) TEST SUMMARY");
+        $display("Total checks : %0d", test_count);
+        $display("Passed       : %0d", pass_count);
+        $display("Failed       : %0d", fail_count);
+        $display("--------------------------------------------------");
+        if (fail_count == 0)
+            $display("ALL TESTS PASSED");
+        else
+            $display("SOME TESTS FAILED");
+
+        #20;
+        $finish;
     end
-endtask
-
-// -------------------------------
-// Main test
-// -------------------------------
-
-initial begin
-    $dumpfile("immgen_tb.vcd");
-    $dumpvars(0, immgen_tb);
-
-    test_count = 0;
-    pass_count  = 0;
-    fail_count  = 0;
-
-    Instr = 32'b0;
-    #1;
-
-    // -----------------------
-    // Directed I-type tests
-    // -----------------------
-
-    // ADDI +2047
-    imm12 = 12'h7FF;
-    instr_tmp = encode_i(imm12, 5'd2, 3'b000, 5'd1, 7'b0010011);
-    check(instr_tmp, sext12(imm12));
-
-    // ADDI -1
-    imm12 = 12'hFFF;
-    instr_tmp = encode_i(imm12, 5'd2, 3'b000, 5'd1, 7'b0010011);
-    check(instr_tmp, sext12(imm12));
-
-    // LW -8
-    imm12 = 12'hFF8;
-    instr_tmp = encode_i(imm12, 5'd3, 3'b010, 5'd4, 7'b0000011);
-    check(instr_tmp, sext12(imm12));
-
-    // JALR +16
-    imm12 = 12'h010;
-    instr_tmp = encode_i(imm12, 5'd5, 3'b000, 5'd1, 7'b1100111);
-    check(instr_tmp, sext12(imm12));
-
-    // ECALL (imm = 0)
-    imm12 = 12'h000;
-    instr_tmp = encode_i(imm12, 5'd0, 3'b000, 5'd0, 7'b1110011);
-    check(instr_tmp, sext12(imm12));
-
-    // EBREAK (imm = 1)
-    imm12 = 12'h001;
-    instr_tmp = encode_i(imm12, 5'd0, 3'b000, 5'd0, 7'b1110011);
-    check(instr_tmp, sext12(imm12));
-
-    // -----------------------
-    // Directed S-type tests
-    // -----------------------
-
-    // SW +28
-    imm12 = 12'd28;
-    instr_tmp = encode_s(imm12, 5'd3, 5'd4, 3'b010, 7'b0100011);
-    check(instr_tmp, sext12(imm12));
-
-    // SH -16
-    imm12 = 12'hFF0;
-    instr_tmp = encode_s(imm12, 5'd3, 5'd4, 3'b001, 7'b0100011);
-    check(instr_tmp, sext12(imm12));
-
-    // -----------------------
-    // Directed B-type tests
-    // -----------------------
-
-    // BEQ +16
-    imm13 = 13'd16;   // must be even; bit0 is implicit 0
-    instr_tmp = encode_b(imm13, 5'd2, 5'd1, 3'b000, 7'b1100011);
-    check(instr_tmp, sext13(imm13));
-
-    // BNE -8
-    imm13 = 13'h1FF8; // -8 in 13-bit two's complement
-    instr_tmp = encode_b(imm13, 5'd2, 5'd1, 3'b001, 7'b1100011);
-    check(instr_tmp, sext13(imm13));
-
-    // -----------------------
-    // Directed U-type tests
-    // -----------------------
-
-    // LUI
-    imm20 = 20'hABCDE;
-    instr_tmp = encode_u(imm20, 5'd5, 7'b0110111);
-    check(instr_tmp, {imm20, 12'b0});
-
-    // AUIPC
-    imm20 = 20'h12345;
-    instr_tmp = encode_u(imm20, 5'd6, 7'b0010111);
-    check(instr_tmp, {imm20, 12'b0});
-
-    // -----------------------
-    // Directed J-type tests
-    // -----------------------
-
-    // JAL +2048
-    imm21 = 21'd2048;
-    instr_tmp = encode_j(imm21, 5'd1, 7'b1101111);
-    check(instr_tmp, sext21(imm21));
-
-    // JAL -8
-    imm21 = 21'h1FFFF8; // -8 in 21-bit two's complement
-    instr_tmp = encode_j(imm21, 5'd1, 7'b1101111);
-    check(instr_tmp, sext21(imm21));
-
-    // -----------------------
-    // Default / invalid opcode
-    // -----------------------
-
-    Instr = 32'h00000000; // opcode = 0000000, should hit default
-    test_count = test_count + 1;
-    #1;
-    if (Imm !== 32'b0) begin
-        fail_count = fail_count + 1;
-        $display("FAIL test=%0d invalid-opcode instr=%h exp=%h got=%h time=%0t",
-                 test_count, Instr, 32'b0, Imm, $time);
-    end else begin
-        pass_count = pass_count + 1;
-        $display("PASS test=%0d invalid-opcode instr=%h imm=%h",
-                 test_count, Instr, Imm);
-    end
-
-    // -----------------------
-    // Random testing
-    // -----------------------
-    for (i = 0; i < 500; i = i + 1) begin
-        r = $random;
-
-        case (r[2:0])
-            3'd0: begin
-                // I-type
-                imm12 = r[11:0];
-                instr_tmp = encode_i(imm12, r[16:12], 3'b000, r[21:17], 7'b0010011);
-                check(instr_tmp, sext12(imm12));
-            end
-
-            3'd1: begin
-                // S-type
-                imm12 = r[11:0];
-                instr_tmp = encode_s(imm12, r[16:12], r[21:17], 3'b010, 7'b0100011);
-                check(instr_tmp, sext12(imm12));
-            end
-
-            3'd2: begin
-                // B-type
-                imm13 = {r[12:1], 1'b0};
-                instr_tmp = encode_b(imm13, r[16:12], r[21:17], 3'b000, 7'b1100011);
-                check(instr_tmp, sext13(imm13));
-            end
-
-            3'd3: begin
-                // U-type
-                imm20 = r[19:0];
-                instr_tmp = encode_u(imm20, r[11:7], 7'b0110111);
-                check(instr_tmp, {imm20, 12'b0});
-            end
-
-            default: begin
-                // J-type
-                imm21 = {r[19:0], 1'b0};
-                instr_tmp = encode_j(imm21, r[11:7], 7'b1101111);
-                check(instr_tmp, sext21(imm21));
-            end
-        endcase
-    end
-
-    // Summary
-    $display("------------------------------------");
-    $display("IMMGEN TEST SUMMARY");
-    $display("Total Tests : %0d", test_count);
-    $display("Passed      : %0d", pass_count);
-    $display("Failed      : %0d", fail_count);
-    $display("------------------------------------");
-
-    if (fail_count == 0)
-        $display("ALL TESTS PASSED");
-    else
-        $display("SOME TESTS FAILED");
-
-    #20;
-    $finish;
-end
 
 endmodule
