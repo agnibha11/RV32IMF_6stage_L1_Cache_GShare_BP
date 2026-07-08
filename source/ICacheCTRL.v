@@ -4,9 +4,12 @@
 //
 // Revision    : v1.0
 // First Updated: 07-07-2026
+//
+// Changes:
+// - Added support for HALT, to keep FSM in IDLE forever  -  08-06-2026
 //====================================================
 
-module icache_ctrl(input clk, reset, input [31:0] pc, input [259:0] cache_data, input [255:0] imem_data,
+module icache_ctrl(input clk, reset, halt, input [31:0] pc, input [259:0] cache_data, input [255:0] imem_data,
 output reg [31:0] Instr, imem_addr, output reg cache_miss, imemRE, cacheWE, output reg [4:0] cache_wr_index, output reg [259:0] cache_refill);
 
 localparam [31:0] NOP = 32'h00000000; 
@@ -88,7 +91,7 @@ always @(posedge clk or posedge reset) begin
     else begin
         case(state)
             NORUN: state <= IDLE;
-            IDLE: state <= hit ? IDLE : REFILL;
+            IDLE: state <= (hit || halt) ? IDLE : REFILL; //Halt instruction will keep it in IDLE forever
             REFILL: state <= IDLE; // 1 cycle refill only
             default: state <= NORUN;
         endcase

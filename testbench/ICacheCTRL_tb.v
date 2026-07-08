@@ -28,7 +28,8 @@ module icache_ctrl_tb;
         .pc(pc), .cache_data(cache_data), .imem_data(imem_data),
         .Instr(Instr), .imem_addr(imem_addr),
         .cache_miss(cache_miss), .imemRE(imemRE), .cacheWE(cacheWE),
-        .cache_wr_index(cache_wr_index), .cache_refill(cache_refill)
+        .cache_wr_index(cache_wr_index), .cache_refill(cache_refill),
+        .halt(1'b0)
     );
 
     // ---- reference FSM state (mirrors the DUT) ----
