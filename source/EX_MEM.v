@@ -5,10 +5,11 @@
 // Revision    : v1.0
 // First Updated: 30-06-2026
 //
+// - Added stall for cache miss from Memory  -  09-07-2026
 //====================================================
 
 module ex_mem(
-    input clk, reset, flush, 
+    input clk, reset, flush, stall,
     input [31:0] ALUResult_in, pc_imm_in, rd_out2_in, PC_4_in, ImmData_in,
     input dmemWE_in, dmemRE_in, regWE_in,
     input [4:0] rd_reg_in, rs1_in, rs2_in,
@@ -38,7 +39,7 @@ always @(posedge clk or posedge reset) begin
         regSEL_out <= 0;
         pcSEL_out <= 0;
     end
-    else begin
+    else if(!stall) begin
         ALUResult_out <= ALUResult_in;
         pc_imm_out <= pc_imm_in;
         rd_out2_out <= rd_out2_in;
