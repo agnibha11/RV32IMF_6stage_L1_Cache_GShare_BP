@@ -5,10 +5,12 @@
 // Revision    : v1.0
 // First Updated: 30-06-2026
 //
+// Changes:
+// - Added stall for cache miss from Memory  -  09-07-2026
 //====================================================
 
 module id_ex(
-    input clk, reset, flush,
+    input clk, reset, flush, stall,
     input dmemWE_in, dmemRE_in, regWE_in, rs2SEL_in, rs1SEL_in, 
     input [4:0] ALUControl_in, rd_reg_in, rs1_out_in, rs2_out_in,
     input [2:0] dmemMode_in, 
@@ -42,24 +44,25 @@ always @(posedge clk or posedge reset) begin
         PC_4_out <= 0;
     end
     else begin
-        dmemWE_out <= dmemWE_in;
-        dmemRE_out <= dmemRE_in;
-        regWE_out <= regWE_in;
-        rs1SEL_out <= rs1SEL_in;
-        rs2SEL_out <= rs2SEL_in;
-        ALUControl_out <= ALUControl_in;
-        rd_reg_out <= rd_reg_in;
-        rs1_out_out <= rs1_out_in;
-        rs2_out_out <= rs2_out_in;
-        dmemMode_out <= dmemMode_in;
-        regSEL_out <= regSEL_in;
-        pcSEL_out <= pcSEL_in;
-        rd_out1_out <= rd_out1_in;
-        rd_out2_out <= rd_out2_in;
-        ImmData_out <= ImmData_in;
-        pc_out <= pc_in;
-        PC_4_out <= PC_4_in;
+        if(!stall) begin
+            dmemWE_out <= dmemWE_in;
+            dmemRE_out <= dmemRE_in;
+            regWE_out <= regWE_in;
+            rs1SEL_out <= rs1SEL_in;
+            rs2SEL_out <= rs2SEL_in;
+            ALUControl_out <= ALUControl_in;
+            rd_reg_out <= rd_reg_in;
+            rs1_out_out <= rs1_out_in;
+            rs2_out_out <= rs2_out_in;
+            dmemMode_out <= dmemMode_in;
+            regSEL_out <= regSEL_in;
+            pcSEL_out <= pcSEL_in;
+            rd_out1_out <= rd_out1_in;
+            rd_out2_out <= rd_out2_in;
+            ImmData_out <= ImmData_in;
+            pc_out <= pc_in;
+            PC_4_out <= PC_4_in;
+        end
     end
-    
 end
 endmodule
