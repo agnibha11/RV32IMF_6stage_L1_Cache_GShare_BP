@@ -7,6 +7,7 @@
 //
 // Changes:
 // - Added Instruction Cache SRAM memory  -  08-07-2026
+// - Added support for stall under Load Hazard for I Cache Memory  -  09-08-2026
 //====================================================
 
 module if1_stage(input clk, reset, en_low, bubble, cache_miss, cache_we, input [1:0] pcSEL, input[4:0] cache_wr_index, input [31:0] PCImm, ALUResult, input [259:0] cache_update, 
@@ -60,6 +61,7 @@ assign PC_4 = pc_4;
 icache_mem ICACHE(
     .clk(clk),
     .reset(reset),
+    .bubble(bubble),
     .we(cache_we),
     .rd_index(pc_current[9:5]),
     .wr_index(cache_wr_index),

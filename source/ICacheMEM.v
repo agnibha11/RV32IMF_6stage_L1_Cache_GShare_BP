@@ -4,11 +4,14 @@
 //
 // Revision    : v1.0
 // First Updated: 08-07-2026
+//
+// Changes: 
+// - Added support for stall under Load Hazard  -  09-08-2026
 //====================================================
 
 // 32 entries and 8 word per block
 // 1KB Cache Memory
-module icache_mem(input clk, reset, we, input [4:0] rd_index, wr_index, input [259:0] wr_data,
+module icache_mem(input clk, reset, we, bubble, input [4:0] rd_index, wr_index, input [259:0] wr_data,
 output reg [259:0] rd_data);
 
 localparam LINE_WIDTH = 260; 
@@ -29,9 +32,9 @@ always @(posedge clk or posedge reset) begin
             cache[wr_index] <= wr_data;
 
         // Synchronous read with write first bypass    
-        if(we && (wr_index == rd_index))
+        if(we && (wr_index == rd_index) && !bubble)
             rd_data <= wr_data;
-        else
+        else if (!bubble)
             rd_data <= cache[rd_index];
     end
 
