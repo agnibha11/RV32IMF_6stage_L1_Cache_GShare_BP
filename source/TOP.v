@@ -73,6 +73,9 @@ wire [1:0] rs1_fwrd_EXFU, rs2_fwrd_EXFU;
 //Wires between MEM stage and EX Stage (unstaged)
 wire [31:0] wr_data_MEM;
 
+//Wires from mem stage
+wire cache_miss_MEM;
+
 //Wires from EX Stage to EX/MEM Reg
 wire [31:0] ALUResult_EX, pc_imm_EX, rd_out2_EX, PC_4_out_EX, ImmData_EX;
 wire dmemWE_EX, dmemRE_EX, regWE_EX;
@@ -104,12 +107,16 @@ wire regWE_MEMWB;
 wire [31:0] ALUResult_MEMWB, memData_MEMWB, PC_4_out_MEMWB, ImmData_MEMWB;
 wire [1:0] regSEL_MEMWB;
 
+// global wires
+wire cache_miss;
+assign cache_miss = cache_miss_IF2 || cache_miss_MEM;
+
 if1_stage IF1(
     .clk(clk),
     .reset(reset),
     .en_low(halt_ID),
     .bubble(bubble_HU),
-    .cache_miss(cache_miss_IF2),
+    .cache_miss(cache_miss),
     .cache_we(cacheWE_IF2),
     .cache_wr_index(cache_wr_index_IF2),
     .pcSEL(pcSEL_MEM),
@@ -124,7 +131,7 @@ if1_stage IF1(
 if1_if2 IF1_IF2(
     .clk(clk),
     .reset(reset),
-    .stall(cache_miss_IF2),
+    .stall(cache_miss),
     .bubble(bubble_HU),
     .flush(flush_HU),
     .pc_in(pc_IF1),
@@ -155,6 +162,7 @@ if_id IF_ID(
     .clk(clk),
     .reset(reset),
     .flush(flush_HU),
+    .stall(cache_miss_MEM),
     .halt(halt_ID),
     .bubble(bubble_HU),
     .Instr_in(Instr_IF2),
@@ -212,6 +220,7 @@ id_ex ID_EX(
     .clk(clk),
     .reset(reset),
     .flush(flush_HU),
+    .stall(cache_miss_MEM),
     .dmemWE_in(dmemWE_ID),
     .dmemRE_in(dmemRE_ID),
     .regWE_in(regWE_ID),
@@ -290,6 +299,7 @@ ex_mem EX_MEM(
     .clk(clk),
     .reset(reset),
     .flush(flush_HU),
+    .stall(cache_miss_MEM),
     .ALUResult_in(ALUResult_EX),
     .pc_imm_in(pc_imm_EX),
     .rd_out2_in(rd_out2_EX),
@@ -323,10 +333,11 @@ ex_mem EX_MEM(
 mem_stage MEM(
     .clk(clk),
     .reset(reset),
-    .dmemWE(dmemWE_EXMEM),
-    .dmemRE(dmemRE_EXMEM),
+    .dmemWE_in(dmemWE_EXMEM),
+    .dmemRE_in(dmemRE_EXMEM),
     .mem_rs2_fwrd(mem_rs2_fwrd_FU),
-    .dmemMode(dmemMode_EXMEM),
+    .dmemMode_in(dmemMode_EXMEM),
+    .ALUREsult_direct(ALUResult_EX),
     .data(rd_out2_EXMEM),
     .ALUResult_in(ALUResult_EXMEM),
     .PC_4_in(PC_4_out_EXMEM),
@@ -344,6 +355,7 @@ mem_stage MEM(
     .ImmData_out(ImmData_MEM),
     .wr_data(wr_data_MEM),
     .regWE_out(regWE_MEM),
+    .cache_miss(cache_miss_MEM),
     .regSEL_out(regSEL_MEM),
     .pcSEL_out(pcSEL_MEM),
     .rd_reg_out(rd_reg_MEM)

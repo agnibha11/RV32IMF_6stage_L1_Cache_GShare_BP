@@ -30,7 +30,7 @@ module top_tb;
         reset = 0;
 
         // Run processor
-        #5000000; 
+        #9000000; 
 
         // Print register file
         $display("");
@@ -58,7 +58,7 @@ module top_tb;
         $display("Format: [byte address] = 32-bit word");
         $display("");
 
-        for(i = 0; i < 1024; i = i + 4) begin
+        for(i = 0; i < 8192; i = i + 4) begin
             $display(
                 "mem[%03h] = %02h %02h %02h %02h   (word = %08h)",
                 i,
