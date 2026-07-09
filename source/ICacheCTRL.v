@@ -9,6 +9,7 @@
 // Changes:
 // - Added support for HALT, to keep FSM in IDLE forever  -  08-06-2026
 // - Added support for flush when branch taken  -  08-06-2026
+// - Removed System Verilog constructs for proper Yosys synthesis  -  09-07-2026
 //====================================================
 module icache_ctrl(input clk, reset, halt, flush, input [31:0] pc, input [259:0] cache_data, input [255:0] imem_data,
 output reg [31:0] Instr, imem_addr, output reg cache_miss, imemRE, cacheWE, output reg [4:0] cache_wr_index, output reg [259:0] cache_refill);
@@ -23,15 +24,23 @@ localparam REFILL = 2'b10;
 reg [1:0] state;
 
 //address decomposition
-wire [2:0]  tag_addr   = pc[12:10];
-wire [4:0]  index_addr = pc[9:5];
-wire [2:0]  word_offset_addr  = pc[4:2];               // which of the 8 words
-wire [31:0] block_base_addr = {pc[31:5], 5'b00000};  // clear low 5 bits
+wire [2:0] tag_addr, word_offset_addr;
+wire [4:0] index_addr;
+wire [31:0] block_base_addr;
+
+assign tag_addr   = pc[12:10];
+assign index_addr = pc[9:5];
+assign word_offset_addr  = pc[4:2];               // which of the 8 words
+assign block_base_addr = {pc[31:5], 5'b00000};  // clear low 5 bits
 
 //cache data decomposition
-wire valid_cache = cache_data[259];
-wire [2:0] tag_cache   = cache_data[258:256];
-wire [255:0] block_cache = cache_data[255:0];
+wire valid_cache;
+wire [2:0] tag_cache;
+wire [255:0] block_cache; 
+
+assign valid_cache = cache_data[259];
+assign tag_cache = cache_data[258:256];
+assign block_cache = cache_data[255:0];
 
 //check for cache hit or cache miss
 wire hit;
