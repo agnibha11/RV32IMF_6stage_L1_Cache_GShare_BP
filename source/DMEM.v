@@ -1,8 +1,21 @@
-module dmem(input clk, reset, w_en, rd_en, input [2:0] mode, input [31:0] addr, w_data, output reg [31:0] rd_data);
+//====================================================
+// Project     : RV32IM 5 Stage Pipelined Processor
+// Author      : Agnibha Sarkar
+//
+// Revision    : v1.0
+// First Updated: 20-06-2026
+
+//
+// Changes:
+// - Added support for HALT, to keep FSM in IDLE forever  -  08-06-2026
+// - Added support for flush when branch taken  -  08-06-2026
+// - Modified to support Data Cache  -  09-07-2026
+//====================================================
+module dmem(input clk, reset, w_en, rd_en, input [31:0] addr, input [255:0] w_data, output reg [255:0] rd_data);
 //addr is always 32 bit since RISC V CPU has address space that is 32 bit wide (4GB of space)
 
-reg [7:0] mem [1023:0]; //1KB of data memory
-parameter ADDR_WIDTH = 10; //Actual size of the address bus -> log2(1024)
+reg [7:0] mem [0:8191]; //8KB of data memory
+parameter ADDR_WIDTH = 13; //Actual size of the address bus -> log2(8192)
 
 wire [ADDR_WIDTH-1:0] a ;
 assign a = addr[ADDR_WIDTH-1:0]; //internal adddress bus
@@ -12,35 +25,22 @@ assign a = addr[ADDR_WIDTH-1:0]; //internal adddress bus
 integer i;
 always @(posedge clk or posedge reset) begin
     if(reset) begin
-        for(i = 0; i < 1024; i = i+1)
+        for(i = 0; i < 8192; i = i+1)
             mem[i] <= 0;
+        rd_data <= 256'b0;
     end
-    else if(w_en) begin
-        case(mode)
-            3'b000: {mem[a+3],mem[a+2],mem[a+1],mem[a]} <= w_data; //4 byte write
-            3'b001, 3'b010: {mem[a+1],mem[a]} <= w_data[15:0]; //2 byte write
-            3'b011, 3'b100: mem[a] <= w_data[7:0]; //1 byte write
-            default: {mem[a+3],mem[a+2],mem[a+1],mem[a]} <= w_data; //4 byte write //This is a safer choice
-        endcase
+    else begin
+        if(w_en) begin
+            for (i = 0; i < 32; i = i + 1)
+                mem[a + i] <= w_data[i*8 +: 8];
+        end
+        if (rd_en) begin
+            for (i = 0; i < 8; i = i + 1)
+                rd_data[i*32 +: 32] <= {mem[a + i*4 + 3],
+                                        mem[a + i*4 + 2],
+                                        mem[a + i*4 + 1],
+                                        mem[a + i*4]};
+        end
     end
 end
-
-//Read operation is purely combinational
-always @(*) begin
-    if(rd_en) begin
-        case(mode)
-            3'b000: rd_data = {mem[a+3], mem[a+2], mem[a+1], mem[a]}; //4 byte read
-            3'b001: rd_data = {16'b0, mem[a+1], mem[a]}; //2 byte read no sign extend
-            3'b010: rd_data = {{16{mem[a+1][7]}}, mem[a+1], mem[a]}; //2 byte read and sign extend
-            3'b011: rd_data = {24'b0, mem[a]}; //1 byte read no sign extend
-            3'b100: rd_data = {{24{mem[a][7]}}, mem[a]}; //1 byte read and sign extend
-            default: rd_data = {mem[a+3], mem[a+2], mem[a+1], mem[a]}; //4 byte read
-        endcase
-    end
-    else
-        rd_data = 0; //clear the data bus
-end
-
 endmodule
-
-//Later implementations: Load Address Misalign, Store Address Misalign Execptions and Address Out of Bounds Exception
