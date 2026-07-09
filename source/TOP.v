@@ -125,6 +125,7 @@ if1_if2 IF1_IF2(
     .clk(clk),
     .reset(reset),
     .stall(cache_miss_IF2),
+    .bubble(bubble_HU),
     .flush(flush_HU),
     .pc_in(pc_IF1),
     .PC_4_in(PC_4_IF1),
