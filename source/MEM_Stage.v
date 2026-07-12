@@ -13,10 +13,13 @@
 // 5. Shifted Branch resolution from EX to MEM  -  29-06-2026
 // 6. Added output for wr_data from MEM stage  -  30/06/2026
 // 7. Added Data Cache Memory and Data Cache Controller  -  09-07-2026
+// 8. GSHARE: branch resolution now produces MISPREDICT + correct
+//    redirect PC, and drives the predictor update.     -  12-07-2026
 //====================================================
 
-module mem_stage(input clk, reset, dmemWE_in, dmemRE_in, mem_rs2_fwrd, input [2:0] dmemMode_in, input [31:0] ALUREsult_direct, data, ALUResult_in, PC_4_in, PC_Imm_in, ImmData_in, wr_data_WB, input regWE_in, input [1:0] regSEL_in, pcSEL_in, input [4:0] rd_reg_in, 
-output [31:0] ALUResult_out, PC_Imm_out, memData, PC_4_out, ImmData_out, wr_data , output regWE_out, cache_miss, output [1:0] regSEL_out, pcSEL_out, output [4:0] rd_reg_out);
+module mem_stage(input clk, reset, dmemWE_in, dmemRE_in, mem_rs2_fwrd, input [2:0] dmemMode_in, input [31:0] ALUREsult_direct, data, ALUResult_in, PC_4_in, PC_Imm_in, ImmData_in, wr_data_WB, input regWE_in, input [1:0] regSEL_in, pcSEL_in, input [4:0] rd_reg_in, input [31:0] pred_next_pc_in, input [9:0] pht_index_in,
+output [31:0] ALUResult_out, memData, PC_4_out, ImmData_out, wr_data , output regWE_out, cache_miss, output [1:0] regSEL_out,  output [4:0] rd_reg_out,
+output mispredict, update_en, update_is_cond, update_taken, update_btb, output [9:0] update_pht_index, output [31:0] redirect_pc, update_target, update_pc);
 //Wires for Cache Controller
 wire dcache_miss;
 
@@ -38,13 +41,29 @@ assign wr_data = (regSEL_in == 2'b01) ? ALUResult_in :
                  32'hXXXXXXXX;
 
 
-/* Branch resolution is performed in MEM stage itself, so 
-PC+ImmData, ALUResult[0], and pcSEL is passed immediately to IF Stage
-*/
+//GShare Branch Resolution
+wire is_ctrl; //check if the instruction or Branch JAL or JALR
+wire branch_taken; // Will the branch be actually taken?
+wire [31:0] actual_target; //The actual target
+assign is_ctrl= pcSEL_in == 2'b11 || pcSEL_in == 2'b10 || pcSEL_in == 2'b01;
+assign branch_taken = (pcSEL_in == 2'b11) ? ALUResult_in[0] :
+                      (is_ctrl) ? 1'b1 : 1'b0;
 
-//To IF Stage (not staged)
-assign pcSEL_out = pcSEL_in;
-assign PC_Imm_out = PC_Imm_in;
+assign redirect_pc = pcSEL_in == 2'b01 ? ALUResult_in: //JALR 
+                       pcSEL_in == 2'b10 ? PC_Imm_in: //JAL
+                       (pcSEL_in == 2'b11 && ALUResult_in[0]) ? PC_Imm_in : PC_4_in;
+
+//check is mispredicted
+assign mispredict = is_ctrl && (redirect_pc != pred_next_pc_in);
+//assign redirect_pc = actual_target;
+
+assign update_en = is_ctrl;
+assign update_is_cond = pcSEL_in == 2'b11;
+assign update_taken = branch_taken;
+assign update_pht_index = pht_index_in;
+assign update_pc = PC_4_in - 32'd4;
+assign update_target = redirect_pc;
+assign update_btb = is_ctrl && branch_taken;
 
 wire [31:0] fwrd_data;
 

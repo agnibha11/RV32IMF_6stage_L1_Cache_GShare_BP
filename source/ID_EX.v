@@ -7,6 +7,7 @@
 //
 // Changes:
 // - Added stall for cache miss from Memory  -  09-07-2026
+// - GSHARE: thread next_pc[31:0] and pht_index[9:0] to MEM  - 12-07-2026
 //====================================================
 
 module id_ex(
@@ -16,11 +17,15 @@ module id_ex(
     input [2:0] dmemMode_in, 
     input [1:0] regSEL_in, pcSEL_in,
     input [31:0] rd_out1_in, rd_out2_in, ImmData_in, pc_in, PC_4_in,
+    input [31:0] pred_next_pc_in,
+    input [9:0] pht_index_in,
     output reg dmemWE_out, dmemRE_out, regWE_out, rs1SEL_out, rs2SEL_out, 
     output reg [4:0] ALUControl_out, rd_reg_out, rs1_out_out, rs2_out_out,
     output reg [2:0] dmemMode_out, 
     output reg [1:0] regSEL_out, pcSEL_out,
-    output reg [31:0] rd_out1_out, rd_out2_out, ImmData_out, pc_out, PC_4_out
+    output reg [31:0] rd_out1_out, rd_out2_out, ImmData_out, pc_out, PC_4_out,
+    output reg [31:0] pred_next_pc_out,
+    output reg [9:0] pht_index_out
 );
 
 always @(posedge clk or posedge reset) begin
@@ -42,6 +47,8 @@ always @(posedge clk or posedge reset) begin
         ImmData_out <= 0;
         pc_out <= 0;
         PC_4_out <= 0;
+        pred_next_pc_out <= 32'b0;
+        pht_index_out <= 10'b0;
     end
     else begin
         if(!stall) begin
@@ -62,6 +69,8 @@ always @(posedge clk or posedge reset) begin
             ImmData_out <= ImmData_in;
             pc_out <= pc_in;
             PC_4_out <= PC_4_in;
+            pred_next_pc_out <= pred_next_pc_in;
+            pht_index_out <= pht_index_in;
         end
     end
 end

@@ -31,7 +31,7 @@ module instrmem(input clk, reset, re, input [31:0] Addr, output reg [255:0] rd_i
 			rd_instr <= 0;
 		else if(re) begin
 			for(i = 0; i < 8; i = i + 1) 
-				rd_instr[i*32 +: 32] = {mem[Addr + i*4 + 3],mem[Addr + i*4 +2],mem[Addr+ i*4 + 1],mem[Addr + i*4]};
+				rd_instr[i*32 +: 32] <= {mem[Addr + i*4 + 3],mem[Addr + i*4 +2],mem[Addr+ i*4 + 1],mem[Addr + i*4]};
 		end
 	end
 endmodule

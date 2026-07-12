@@ -7,11 +7,12 @@
 //
 // Changes: 
 // - Added support for stall under Load Hazard  -  09-08-2026
+// - Added support to flush instruction in the event of GShare Predict Taken  -  12-07-2026
 //====================================================
 
 // 32 entries and 8 word per block
 // 1KB Cache Memory
-module icache_mem(input clk, reset, we, bubble, input [4:0] rd_index, wr_index, input [259:0] wr_data,
+module icache_mem(input clk, reset, we, bubble, predict_taken, input [4:0] rd_index, wr_index, input [259:0] wr_data,
 output reg [259:0] rd_data);
 
 localparam LINE_WIDTH = 260; 
@@ -25,7 +26,10 @@ always @(posedge clk or posedge reset) begin
     if(reset) begin
         for(i = 0; i < ENTRIES; i = i + 1)
             cache[i] <= 0;
-        rd_data <= 0; 
+        rd_data <= 0;
+    end
+    else if(predict_taken) begin
+        rd_data <= 0; //NOP
     end
     else begin
         if(we)
