@@ -1,4 +1,4 @@
-# RV32IM 6-Stage Pipelined Processor with L1 Caches and a Gshare + BTB Dynamic Branch Predictor
+# RV32IM 6-Stage Pipelined Processor with L1 Instruction/Data Caches and a Gshare + BTB Dynamic Branch Predictor
 
 **Author:** Agnibha Sarkar
 
