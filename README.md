@@ -567,8 +567,6 @@ Every module is verified in isolation by a **self-checking testbench** built on 
 
 **Full-system integration** is verified by `TOP_tb`, which runs an assembled test program to completion and dumps the architectural register file and data memory. Correctness is established by comparing the final register/memory state against a hand-computed **golden** result for that program. The test programs are written to make memory state observable through registers (a read-back epilogue), and several read-backs are deliberately routed through cache lines that have been evicted first, so a correct value *proves* the write-back to backing memory actually occurred rather than being served stale from the cache.
 
-Two operational lessons are baked into the testbench style: `$dumpvars(0, tb)` is avoided because it recursively dumps the multi-kilobyte memory/PHT/BTB arrays and produces an unusable multi-gigabyte VCD; and per-cycle `PASS` prints are suppressed in the random phases (only failures and a summary are printed) so terminal I/O does not dominate the run.
-
 ---
 
 ## 10. Building and running
