@@ -6,10 +6,6 @@ A synthesizable RTL implementation of a 32-bit RISC-V processor implementing the
   <img src="images/microarchitecture.svg" alt="Viz.js for Dual-issue superscalar RISC-V processor" width="900">
 </p>
 
-
-The document below describes the microarchitecture, enumerates the supported instruction set, justifies the two design decisions that most shape the pipeline (splitting IF but not MEM, and resolving branches in MEM), and details the hazard/forwarding network, the cache hierarchy, and the branch predictor.
-
-
 ---
 
 ## 1. Pipeline overview
