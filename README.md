@@ -120,8 +120,6 @@ The B-type and J-type immediates carry an implicit zero in bit 0 because branch 
 
 ## 4. Why the fetch stage is split into two, but the memory stage is not
 
-This asymmetry is the most significant structural decision in the pipeline. It follows from *where the address for a cache access is produced relative to the stage that consumes the data*.
-
 ### 4.1 The instruction cache forces IF into two stages
 
 The instruction cache SRAM (`icache_mem`) is a **synchronous-read** memory: the index is presented on one clock edge and the line comes out registered on the next. This is deliberate, since synchronous-read SRAM and FPGA block RAM behave this way, and it keeps the array read out of the combinational critical path.
@@ -386,17 +384,7 @@ The GHR is **committed** rather than speculative: it advances only when a branch
 
 Committed history creates one subtlety the design must handle. Between the cycle a branch is predicted (IF2) and the cycle it commits (MEM), a span of several cycles, the GHR can change because older branches ahead of it in the pipeline commit in the interim. Recomputing the index from the GHR value present at commit would therefore train the wrong counter. For this reason `pht_index` is captured at prediction time and threaded down the pipeline with the branch, so the MEM-stage update writes back to the counter that produced the prediction regardless of how the GHR has since moved. This threaded index is what makes committed-history Gshare correct in a pipeline with a multi-cycle predict-to-commit distance.
 
-### 7.6 Worked example: a loop's backward branch
-
-Consider a `bne` closing a loop, taken on every iteration except the last:
-
-- **First iteration (cold).** The BTB holds no entry for this PC, so the predictor indicates not-taken and fetch falls through. In MEM the branch resolves taken, producing a **misprediction**, a 4-cycle flush, and a redirect to the loop top. The update installs a BTB entry `{target = loop top, is_cond = 1}`, advances the PHT counter `01 → 10`, and shifts a `1` into the GHR.
-- **Steady state.** Once the GHR has filled with the loop's own outcomes it stops changing, so `pht_index` for this branch stabilizes and its counter saturates toward `11`, strongly taken. Every subsequent iteration then hits the BTB and reads a taken counter, predicting taken and fetching the target with a **single-cycle bubble** from the squashed sequential slot, instead of the 4-cycle flush a taken branch would otherwise incur.
-- **Loop exit.** On the final iteration the branch is not-taken but was predicted taken, producing **one misprediction**, a 4-cycle flush to the fall-through path, a PHT decrement, and a `0` shifted into the GHR.
-
-A loop of *N* iterations therefore costs one cold flush at entry, `N-1` single-cycle bubbles in steady state, and one flush at exit, against `N` full 4-cycle flushes on a predict-not-taken machine. Section 8 quantifies this reduction from roughly `4N` to `N` penalty cycles.
-
-### 7.7 Cycle-behavior summary
+### 7.6 Cycle-behavior summary
 
 | Event | Penalty |
 |---|---|
@@ -447,11 +435,11 @@ CPI_branch   = (branch/jump penalty, below)
 
 where `f_load_use` is the fraction of instructions forming the second half of an unavoidable load-use pair, `f_mem` the fraction that are loads or stores, `m_I` and `m_D` the instruction and data miss rates, and `P_I` and `P_D` the respective miss penalties.
 
-### 8.3 Forwarding: eliminating the RAW stall term
+### 8.3 Forwarding
 
 Without forwarding, a RAW dependence stalls the consumer until the producer writes back: up to **3 bubbles** for a distance-1 dependence, 2 for distance-2, and 1 for distance-3. Full forwarding reduces all of these to **0**, leaving only the **load-use** case that no bypass can cover, at **1** bubble. Forwarding therefore removes an `O(3 × dependency_density)` term from CPI and replaces it with the much smaller `f_load_use × 1`.
 
-### 8.4 Branch prediction: attacking the dominant term
+### 8.4 Branch prediction
 
 Let `p_b` be the fraction of instructions that are conditional branches, `p_t` the fraction of those taken, and `m` the misprediction rate.
 
