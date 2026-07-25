@@ -2,11 +2,13 @@
 
 A synthesizable RTL implementation of a 32-bit RISC-V processor implementing the **RV32I** base integer ISA and the **RV32M** multiply/divide extension. The core is a six-stage in-order pipeline with full operand forwarding, a load-use interlock, split direct-mapped L1 instruction and data caches (the data cache is write-back / write-allocate), and a Gshare + Branch Target Buffer dynamic branch predictor. The design is written in Verilog-2001 and is verified module-by-module with self-checking testbenches built around reference golden models and scoreboards.
 
+<p align="center">
+  <img src="images/microarchitecture.svg" alt="Viz.js for Dual-issue superscalar RISC-V processor" width="900">
+</p>
+
+
 The document below describes the microarchitecture, enumerates the supported instruction set, justifies the two design decisions that most shape the pipeline (splitting IF but not MEM, and resolving branches in MEM), and details the hazard/forwarding network, the cache hierarchy, and the branch predictor.
 
-<p align="center">
-  <img src="images/microarchitecture.svg" alt="Viz.js for Dual-issue superscalar RISC-V processor" width="850">
-</p>
 
 ---
 
