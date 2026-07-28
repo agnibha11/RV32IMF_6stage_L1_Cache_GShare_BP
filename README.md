@@ -8,6 +8,46 @@ A synthesizable RTL implementation of a 32-bit RISC-V processor implementing the
 
 ---
 
+## Table of Contents
+
+- [1. Pipeline overview](#1-pipeline-overview)
+  - [1.1 Per-stage datapath](#11-per-stage-datapath)
+  - [1.2 Control encodings](#12-control-encodings)
+  - [1.3 What each pipeline register carries](#13-what-each-pipeline-register-carries)
+- [2. Supported instruction set (RV32I + RV32M)](#2-supported-instruction-set-rv32i--rv32m)
+- [3. Immediate Data Generation](#3-immediate-data-generation)
+- [4. Why the fetch stage is split into two, but the memory stage is not](#4-why-the-fetch-stage-is-split-into-two-but-the-memory-stage-is-not)
+  - [4.1 The instruction cache forces IF into two stages](#41-the-instruction-cache-forces-if-into-two-stages)
+  - [4.2 The memory stage does not need splitting](#42-the-memory-stage-does-not-need-splitting)
+  - [4.3 Branch resolution in MEM and its consequence](#43-branch-resolution-in-mem-and-its-consequence)
+- [5. Hazards, forwarding, and interlocks](#5-hazards-forwarding-and-interlocks)
+  - [5.1 The four forwarded hazards](#51-the-four-forwarded-hazards)
+  - [5.2 The load-use interlock (stall + bubble)](#52-the-load-use-interlock-stall--bubble)
+- [6. Memory hierarchy: direct-mapped L1 caches](#6-memory-hierarchy-direct-mapped-l1-caches)
+  - [6.1 Geometry and address decomposition](#61-geometry-and-address-decomposition)
+  - [6.2 Instruction cache: controller, states, and data flow](#62-instruction-cache-controller-states-and-data-flow)
+  - [6.3 Data cache: controller, states, and data flow (write-back / write-allocate)](#63-data-cache-controller-states-and-data-flow-write-back--write-allocate)
+  - [6.4 Backing-memory latency](#64-backing-memory-latency)
+- [7. Dynamic branch prediction: Gshare + Branch Target Buffer (BTB)](#7-dynamic-branch-prediction-gshare--branch-target-buffer-btb)
+  - [7.1 Gshare: GHR and PHT](#71-gshare-ghr-and-pht)
+  - [7.2 Branch Target Buffer: recognition and target](#72-branch-target-buffer-recognition-and-target)
+  - [7.3 Prediction data flow (IF2)](#73-prediction-data-flow-if2)
+  - [7.4 Resolution and update data flow (MEM)](#74-resolution-and-update-data-flow-mem)
+  - [7.5 Committed history and the threaded PHT index](#75-committed-history-and-the-threaded-pht-index)
+  - [7.6 Cycle-behavior summary](#76-cycle-behavior-summary)
+- [8. Performance analysis](#8-performance-analysis)
+  - [8.1 Ideal pipeline](#81-ideal-pipeline)
+  - [8.2 The CPI model](#82-the-cpi-model)
+  - [8.3 Forwarding](#83-forwarding)
+  - [8.4 Branch prediction](#84-branch-prediction)
+  - [8.5 Caches: average memory access time](#85-caches-average-memory-access-time)
+  - [8.6 Combined effect](#86-combined-effect)
+- [9. Verification methodology](#9-verification-methodology)
+- [10. Building and running](#10-building-and-running)
+- [11. Known simplifications and future work](#11-known-simplifications-and-future-work)
+
+---
+
 ## 1. Pipeline overview
 
 The pipeline has **six stages**:
