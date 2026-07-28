@@ -1,4 +1,4 @@
-# RV32IM 6-Stage Pipelined Processor with L1 Instruction/Data Caches and a Gshare + BTB Dynamic Branch Predictor
+# RV32IM 6-Stage Pipelined Processor with Level 1 Instruction/Data Caches and a Gshare + BTB Dynamic Branch Predictor
 
 A synthesizable RTL implementation of a 32-bit RISC-V processor implementing the **RV32I** base integer ISA and the **RV32M** multiply/divide extension. The core is a six-stage in-order pipeline with full operand forwarding, a load-use interlock, split direct-mapped L1 instruction and data caches (the data cache is write-back / write-allocate), and a Gshare + Branch Target Buffer dynamic branch predictor. The design is written in Verilog-2001 and is verified module-by-module with self-checking testbenches built around reference golden models and scoreboards.
 
