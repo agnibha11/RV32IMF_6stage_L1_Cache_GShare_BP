@@ -17,6 +17,7 @@ The figure shows the whole core; click it for a zoomable version. Black wires ar
   - [1.2 Control encodings](#12-control-encodings)
   - [1.3 What each pipeline register carries](#13-what-each-pipeline-register-carries)
 - [2. Supported instruction set (RV32I + RV32M + RV32F + Zicsr)](#2-supported-instruction-set-rv32i--rv32m--rv32f--zicsr)
+  - [2.1 Instruction encoding](#21-instruction-encoding)
 - [3. Immediate Data Generation](#3-immediate-data-generation)
 - [4. Why the fetch stage is split into two, but the memory stage is not](#4-why-the-fetch-stage-is-split-into-two-but-the-memory-stage-is-not)
   - [4.1 The instruction cache forces IF into two stages](#41-the-instruction-cache-forces-if-into-two-stages)
@@ -177,6 +178,91 @@ All 77 instructions listed below are decoded by `controlunit` and executed by th
 The division and remainder edge cases follow the RISC-V specification: divide-by-zero returns all ones for `DIV`/`DIVU` and the dividend for `REM`/`REMU`, and the signed overflow case `INT_MIN / -1` returns `INT_MIN` with a remainder of zero. Each case is checked explicitly by `MulDiv_tb`.
 
 Sub-word load extraction (sign/zero extension) and sub-word store merging are performed inside the data-cache controller, operating on the cached 256-bit block (Section 6.3).
+
+### 2.1 Instruction encoding
+
+The complete 32-bit encoding of every supported instruction, field by field. `rm` is the rounding mode (Section 8.6), `shamt` the shift amount and `uimm` a 5-bit unsigned immediate.
+
+| ISA | Instruction | 31–25 | 24–20 | 19–15 | 14–12 | 11–7 | 6–0 (opcode) |
+|---|---|---|---|---|---|---|---|
+| RV32I | `LUI` | imm[31:25] | imm[24:20] | imm[19:15] | imm[14:12] | rd | `0110111` |
+| RV32I | `AUIPC` | imm[31:25] | imm[24:20] | imm[19:15] | imm[14:12] | rd | `0010111` |
+| RV32I | `JAL` | imm[20\|10:5] | imm[4:1\|11] | imm[19:15] | imm[14:12] | rd | `1101111` |
+| RV32I | `JALR` | imm[11:5] | imm[4:0] | rs1 | `000` | rd | `1100111` |
+| RV32I | `BEQ` | imm[12\|10:5] | rs2 | rs1 | `000` | imm[4:1\|11] | `1100011` |
+| RV32I | `BNE` | imm[12\|10:5] | rs2 | rs1 | `001` | imm[4:1\|11] | `1100011` |
+| RV32I | `BLT` | imm[12\|10:5] | rs2 | rs1 | `100` | imm[4:1\|11] | `1100011` |
+| RV32I | `BGE` | imm[12\|10:5] | rs2 | rs1 | `101` | imm[4:1\|11] | `1100011` |
+| RV32I | `BLTU` | imm[12\|10:5] | rs2 | rs1 | `110` | imm[4:1\|11] | `1100011` |
+| RV32I | `BGEU` | imm[12\|10:5] | rs2 | rs1 | `111` | imm[4:1\|11] | `1100011` |
+| RV32I | `LB` | imm[11:5] | imm[4:0] | rs1 | `000` | rd | `0000011` |
+| RV32I | `LH` | imm[11:5] | imm[4:0] | rs1 | `001` | rd | `0000011` |
+| RV32I | `LW` | imm[11:5] | imm[4:0] | rs1 | `010` | rd | `0000011` |
+| RV32I | `LBU` | imm[11:5] | imm[4:0] | rs1 | `100` | rd | `0000011` |
+| RV32I | `LHU` | imm[11:5] | imm[4:0] | rs1 | `101` | rd | `0000011` |
+| RV32I | `SB` | imm[11:5] | rs2 | rs1 | `000` | imm[4:0] | `0100011` |
+| RV32I | `SH` | imm[11:5] | rs2 | rs1 | `001` | imm[4:0] | `0100011` |
+| RV32I | `SW` | imm[11:5] | rs2 | rs1 | `010` | imm[4:0] | `0100011` |
+| RV32I | `ADDI` | imm[11:5] | imm[4:0] | rs1 | `000` | rd | `0010011` |
+| RV32I | `SLTI` | imm[11:5] | imm[4:0] | rs1 | `010` | rd | `0010011` |
+| RV32I | `SLTIU` | imm[11:5] | imm[4:0] | rs1 | `011` | rd | `0010011` |
+| RV32I | `XORI` | imm[11:5] | imm[4:0] | rs1 | `100` | rd | `0010011` |
+| RV32I | `ORI` | imm[11:5] | imm[4:0] | rs1 | `110` | rd | `0010011` |
+| RV32I | `ANDI` | imm[11:5] | imm[4:0] | rs1 | `111` | rd | `0010011` |
+| RV32I | `SLLI` | `0000000` | shamt | rs1 | `001` | rd | `0010011` |
+| RV32I | `SRLI` | `0000000` | shamt | rs1 | `101` | rd | `0010011` |
+| RV32I | `SRAI` | `0100000` | shamt | rs1 | `101` | rd | `0010011` |
+| RV32I | `ADD` | `0000000` | rs2 | rs1 | `000` | rd | `0110011` |
+| RV32I | `SLL` | `0000000` | rs2 | rs1 | `001` | rd | `0110011` |
+| RV32I | `SLT` | `0000000` | rs2 | rs1 | `010` | rd | `0110011` |
+| RV32I | `SLTU` | `0000000` | rs2 | rs1 | `011` | rd | `0110011` |
+| RV32I | `XOR` | `0000000` | rs2 | rs1 | `100` | rd | `0110011` |
+| RV32I | `SRL` | `0000000` | rs2 | rs1 | `101` | rd | `0110011` |
+| RV32I | `OR` | `0000000` | rs2 | rs1 | `110` | rd | `0110011` |
+| RV32I | `AND` | `0000000` | rs2 | rs1 | `111` | rd | `0110011` |
+| RV32I | `SUB` | `0100000` | rs2 | rs1 | `000` | rd | `0110011` |
+| RV32I | `SRA` | `0100000` | rs2 | rs1 | `101` | rd | `0110011` |
+| RV32M | `MUL` | `0000001` | rs2 | rs1 | `000` | rd | `0110011` |
+| RV32M | `MULH` | `0000001` | rs2 | rs1 | `001` | rd | `0110011` |
+| RV32M | `MULHSU` | `0000001` | rs2 | rs1 | `010` | rd | `0110011` |
+| RV32M | `MULHU` | `0000001` | rs2 | rs1 | `011` | rd | `0110011` |
+| RV32M | `DIV` | `0000001` | rs2 | rs1 | `100` | rd | `0110011` |
+| RV32M | `DIVU` | `0000001` | rs2 | rs1 | `101` | rd | `0110011` |
+| RV32M | `REM` | `0000001` | rs2 | rs1 | `110` | rd | `0110011` |
+| RV32M | `REMU` | `0000001` | rs2 | rs1 | `111` | rd | `0110011` |
+| RV32F | `FLW` | imm[11:5] | imm[4:0] | rs1 | `010` | rd | `0000111` |
+| RV32F | `FSW` | imm[11:5] | rs2 | rs1 | `010` | imm[4:0] | `0100111` |
+| RV32F | `FMADD.S` | rs3, `00` | rs2 | rs1 | rm | rd | `1000011` |
+| RV32F | `FMSUB.S` | rs3, `00` | rs2 | rs1 | rm | rd | `1000111` |
+| RV32F | `FNMSUB.S` | rs3, `00` | rs2 | rs1 | rm | rd | `1001011` |
+| RV32F | `FNMADD.S` | rs3, `00` | rs2 | rs1 | rm | rd | `1001111` |
+| RV32F | `FADD.S` | `0000000` | rs2 | rs1 | rm | rd | `1010011` |
+| RV32F | `FSUB.S` | `0000100` | rs2 | rs1 | rm | rd | `1010011` |
+| RV32F | `FMUL.S` | `0001000` | rs2 | rs1 | rm | rd | `1010011` |
+| RV32F | `FDIV.S` | `0001100` | rs2 | rs1 | rm | rd | `1010011` |
+| RV32F | `FSQRT.S` | `0101100` | `00000` | rs1 | rm | rd | `1010011` |
+| RV32F | `FSGNJ.S` | `0010000` | rs2 | rs1 | `000` | rd | `1010011` |
+| RV32F | `FSGNJN.S` | `0010000` | rs2 | rs1 | `001` | rd | `1010011` |
+| RV32F | `FSGNJX.S` | `0010000` | rs2 | rs1 | `010` | rd | `1010011` |
+| RV32F | `FMIN.S` | `0010100` | rs2 | rs1 | `000` | rd | `1010011` |
+| RV32F | `FMAX.S` | `0010100` | rs2 | rs1 | `001` | rd | `1010011` |
+| RV32F | `FLE.S` | `1010000` | rs2 | rs1 | `000` | rd | `1010011` |
+| RV32F | `FLT.S` | `1010000` | rs2 | rs1 | `001` | rd | `1010011` |
+| RV32F | `FEQ.S` | `1010000` | rs2 | rs1 | `010` | rd | `1010011` |
+| RV32F | `FCVT.W.S` | `1100000` | `00000` | rs1 | rm | rd | `1010011` |
+| RV32F | `FCVT.WU.S` | `1100000` | `00001` | rs1 | rm | rd | `1010011` |
+| RV32F | `FCVT.S.W` | `1101000` | `00000` | rs1 | rm | rd | `1010011` |
+| RV32F | `FCVT.S.WU` | `1101000` | `00001` | rs1 | rm | rd | `1010011` |
+| RV32F | `FMV.X.W` | `1110000` | `00000` | rs1 | `000` | rd | `1010011` |
+| RV32F | `FCLASS.S` | `1110000` | `00000` | rs1 | `001` | rd | `1010011` |
+| RV32F | `FMV.W.X` | `1111000` | `00000` | rs1 | `000` | rd | `1010011` |
+| Zicsr | `CSRRW` | csr[11:5] | csr[4:0] | rs1 | `001` | rd | `1110011` |
+| Zicsr | `CSRRS` | csr[11:5] | csr[4:0] | rs1 | `010` | rd | `1110011` |
+| Zicsr | `CSRRC` | csr[11:5] | csr[4:0] | rs1 | `011` | rd | `1110011` |
+| Zicsr | `CSRRWI` | csr[11:5] | csr[4:0] | uimm | `101` | rd | `1110011` |
+| Zicsr | `CSRRSI` | csr[11:5] | csr[4:0] | uimm | `110` | rd | `1110011` |
+| Zicsr | `CSRRCI` | csr[11:5] | csr[4:0] | uimm | `111` | rd | `1110011` |
+| custom | `HALT` | `1111111` | `11111` | `11111` | `111` | `11111` | `1111111` |
 
 ---
 
