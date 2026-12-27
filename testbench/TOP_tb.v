@@ -5,7 +5,7 @@ module top_tb;
     reg clk;
     reg reset;
 
-    integer i;
+    integer i, fail_count;
 
     // DUT
     top DUT(
@@ -20,6 +20,18 @@ module top_tb;
     always
         #5 clk = ~clk;
 
+
+    // Final values worked out by hand in programs/MegaTest.txt (the default program)
+    task check_reg;
+        input [4:0]  r;
+        input [31:0] expected;
+        begin
+            if (DUT.ID.REGFILE.REGS[r] !== expected) begin
+                fail_count = fail_count + 1;
+                $display("FAIL: x%0d = %h | Expected: %h", r, DUT.ID.REGFILE.REGS[r], expected);
+            end
+        end
+    endtask
 
     // Main test
     initial begin
@@ -72,6 +84,19 @@ module top_tb;
 
         $display("========================================");
         $display("");
+
+        fail_count = 0;
+        check_reg(2,  32'h0000_0002); // reached the epilogue
+        check_reg(24, 32'h0000_00AA); // A[0], after eviction
+        check_reg(25, 32'h0000_00BB); // B[0], after eviction
+        check_reg(26, 32'h0000_005A); // A[1]
+        check_reg(27, 32'h0000_28B0); // ARR sum, 0^2 + ... + 31^2 = 10416
+        check_reg(28, 32'h0000_03C1); // ARR[31] = 31^2
+        check_reg(29, 32'h3412_CDAB); // sub-word merged word
+        check_reg(30, 32'h0000_0030); // BASE[0]
+        check_reg(31, 32'h0000_003B); // BASE[11]
+        if (fail_count == 0) $display("ALL TESTS PASSED");
+        else                 $display("SOME TESTS FAILED");
 
         $finish;
 

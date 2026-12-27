@@ -10,6 +10,13 @@ module controlunit_tb;
     wire [2:0] dmemMode;
     wire [1:0] regSEL, pcSEL;
     wire dmemWE, dmemRE, regWE, rs1SEL, rs2SEL;
+    wire [4:0] fpOp;                 // F extension
+    wire rdFP, rs1FP, rs2FP, rs3FP;
+    wire csrEN;                      // Zicsr
+    wire [2:0] exUnit;               // multi-cycle units
+    wire rs1USE, rs2USE, rdUSE;
+    reg  bubble = 1'b0;
+    wire halt_o;
 
     // Instantiate DUT
     controlunit dut (
@@ -22,7 +29,19 @@ module controlunit_tb;
         .dmemRE(dmemRE),
         .regWE(regWE),
         .rs1SEL(rs1SEL),
-        .rs2SEL(rs2SEL)
+        .rs2SEL(rs2SEL),
+        .bubble(bubble),
+        .halt(halt_o),
+        .fpOp(fpOp),
+        .rdFP(rdFP),
+        .rs1FP(rs1FP),
+        .rs2FP(rs2FP),
+        .rs3FP(rs3FP),
+        .csrEN(csrEN),
+        .exUnit(exUnit),
+        .rs1USE(rs1USE),
+        .rs2USE(rs2USE),
+        .rdUSE(rdUSE)
     );
 
     // Must match DUT encodings
@@ -39,7 +58,6 @@ module controlunit_tb;
     localparam SLTU  = 5'b01010;
     localparam greater_equal      = 5'b01011;
     localparam greater_equal_sign = 5'b01100;
-    localparam JALR  = 5'b01101;
     localparam not_equal = 5'b01110;
 
     localparam MUL   = 5'b01111;
@@ -56,7 +74,7 @@ module controlunit_tb;
     integer test_count;
     integer pass_count;
     integer fail_count;
-    integer i;
+    integer i, k;
 
     // ------------------------------------------------------------
     // Instruction encoders
@@ -168,6 +186,64 @@ module controlunit_tb;
         end
     endtask
 
+    task check_f;
+        input [31:0] ins;
+        input [4:0]  e_fpOp;
+        input        e_rdFP, e_rs1FP, e_rs2FP, e_regWE, e_dmemRE, e_dmemWE;
+        input [1:0]  e_regSEL;
+        begin
+            Instr = ins;
+            #1;
+            test_count = test_count + 1;
+            if (fpOp === e_fpOp && rdFP === e_rdFP && rs1FP === e_rs1FP && rs2FP === e_rs2FP && rs3FP === (ins[6:4] == 3'b100) &&
+                regWE === e_regWE && dmemRE === e_dmemRE && dmemWE === e_dmemWE && (!e_regWE || regSEL === e_regSEL)) begin
+                pass_count = pass_count + 1;
+            end else begin
+                fail_count = fail_count + 1;
+                $display("FAIL(F) instr=%h fpOp=%0d(exp %0d) rdFP=%b rs1FP=%b rs2FP=%b rs3FP=%b regWE=%b dmemRE=%b dmemWE=%b regSEL=%b",
+                         ins, fpOp, e_fpOp, rdFP, rs1FP, rs2FP, rs3FP, regWE, dmemRE, dmemWE, regSEL);
+            end
+        end
+    endtask
+
+    task check_csr;
+        input [31:0] ins;
+        input        e_csrEN;
+        begin
+            Instr = ins;
+            #1;
+            test_count = test_count + 1;
+            if (csrEN === e_csrEN && regWE === e_csrEN && (!e_csrEN || regSEL === 2'b01) && pcSEL === 2'b00 && fpOp === 5'd0 &&
+                !dmemWE && !dmemRE && !halt_o && !rdFP && !rs1FP && !rs2FP && !rs3FP)
+                pass_count = pass_count + 1;
+            else begin
+                fail_count = fail_count + 1;
+                $display("FAIL(CSR) instr=%h csrEN=%b(exp %b) regWE=%b regSEL=%b pcSEL=%b fpOp=%0d", ins, csrEN, e_csrEN, regWE, regSEL, pcSEL, fpOp);
+            end
+        end
+    endtask
+
+    // execution unit and used register fields, they must not change with bubble
+    task check_unit;
+        input [31:0] ins;
+        input [2:0]  e_unit;
+        input        e_rd, e_rs1, e_rs2;
+        begin
+            Instr = ins;
+            for (i = 0; i < 2; i = i + 1) begin
+                bubble = i[0];
+                #1;
+                test_count = test_count + 1;
+                if (exUnit === e_unit && rdUSE === e_rd && rs1USE === e_rs1 && rs2USE === e_rs2) pass_count = pass_count + 1;
+                else begin
+                    fail_count = fail_count + 1;
+                    $display("FAIL(unit) instr=%h bubble=%b exUnit=%0d(exp %0d) rdUSE=%b rs1USE=%b rs2USE=%b", ins, bubble, exUnit, e_unit, rdUSE, rs1USE, rs2USE);
+                end
+            end
+            bubble = 1'b0;
+        end
+    endtask
+
     // ------------------------------------------------------------
     // Main test sequence
     // ------------------------------------------------------------
@@ -187,7 +263,7 @@ module controlunit_tb;
         // --------------------------------------------------------
         check_ctrl(
             enc_u(20'hABCDE, 5'd9, 7'b0110111),
-            ADD, 3'b000, 2'b10, 2'b00, 1'b0, 1'b0, 1'b1, 1'b0, 1'b0
+            ADD, 3'b000, 2'b10, 2'b00, 1'b0, 1'b0, 1'b1, 1'b0, 1'b1
         );
 
         // --------------------------------------------------------
@@ -203,7 +279,7 @@ module controlunit_tb;
         // --------------------------------------------------------
         check_ctrl(
             enc_j(21'h1A2B4, 5'd1, 7'b1101111),
-            ADD, 3'b000, 2'b11, 2'b10, 1'b0, 1'b0, 1'b1, 1'b0, 1'b0
+            ADD, 3'b000, 2'b11, 2'b10, 1'b0, 1'b0, 1'b1, 1'b1, 1'b0
         );
 
         // --------------------------------------------------------
@@ -211,7 +287,7 @@ module controlunit_tb;
         // --------------------------------------------------------
         check_ctrl(
             enc_i(12'h7F8, 5'd2, 3'b000, 5'd1, 7'b1100111),
-            JALR, 3'b000, 2'b11, 2'b01, 1'b0, 1'b0, 1'b1, 1'b0, 1'b1
+            ADD, 3'b000, 2'b11, 2'b01, 1'b0, 1'b0, 1'b1, 1'b1, 1'b0
         );
 
         // --------------------------------------------------------
@@ -382,6 +458,106 @@ module controlunit_tb;
         // --------------------------------------------------------
         check_ctrl(32'h00000000,
                    ERR, 3'b000, 2'b00, 2'b00, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0);
+
+        // --------------------------------------------------------
+        // F extension decode (added 21-11-2026)
+        // check_f(instr, fpOp, rdFP, rs1FP, rs2FP, regWE, dmemRE, dmemWE, regSEL)
+        // --------------------------------------------------------
+        check_f(enc_i(12'h010, 5'd10, 3'h2, 5'd3, 7'b0000111),          5'd0,  1,0,0, 1,1,0, 2'b00); // FLW f3, 16(a0)
+        check_f(enc_s(12'h014, 5'd3, 5'd10, 3'h2, 7'b0100111),          5'd0,  0,0,1, 0,0,1, 2'b00); // FSW f3, 20(a0)
+        check_f(enc_i(12'h010, 5'd10, 3'h3, 5'd3, 7'b0000111),          5'd0,  1,0,0, 0,0,0, 2'b00); // FLD: not supported -> NOP
+        check_f(enc_r(7'b0000000, 5'd2, 5'd1, 3'h0, 5'd3, 7'b1010011), 5'd1,  1,1,1, 1,0,0, 2'b01); // FADD.S
+        check_f(enc_r(7'b0000100, 5'd2, 5'd1, 3'h7, 5'd3, 7'b1010011), 5'd2,  1,1,1, 1,0,0, 2'b01); // FSUB.S (dyn rm)
+        check_f(enc_r(7'b0001000, 5'd2, 5'd1, 3'h0, 5'd3, 7'b1010011), 5'd3,  1,1,1, 1,0,0, 2'b01); // FMUL.S
+        check_f(enc_r(7'b0001100, 5'd2, 5'd1, 3'h0, 5'd3, 7'b1010011), 5'd4,  1,1,1, 1,0,0, 2'b01); // FDIV.S
+        check_f(enc_r(7'b0101100, 5'd0, 5'd1, 3'h0, 5'd3, 7'b1010011), 5'd5,  1,1,1, 1,0,0, 2'b01); // FSQRT.S
+        check_f(enc_r(7'b0101100, 5'd1, 5'd1, 3'h0, 5'd3, 7'b1010011), 5'd0,  1,1,1, 0,0,0, 2'b01); // FSQRT rs2!=0: reserved
+        check_f(enc_r(7'b0010000, 5'd2, 5'd1, 3'h0, 5'd3, 7'b1010011), 5'd6,  1,1,1, 1,0,0, 2'b01); // FSGNJ.S
+        check_f(enc_r(7'b0010000, 5'd2, 5'd1, 3'h1, 5'd3, 7'b1010011), 5'd7,  1,1,1, 1,0,0, 2'b01); // FSGNJN.S
+        check_f(enc_r(7'b0010000, 5'd2, 5'd1, 3'h2, 5'd3, 7'b1010011), 5'd8,  1,1,1, 1,0,0, 2'b01); // FSGNJX.S
+        check_f(enc_r(7'b0010100, 5'd2, 5'd1, 3'h0, 5'd3, 7'b1010011), 5'd9,  1,1,1, 1,0,0, 2'b01); // FMIN.S
+        check_f(enc_r(7'b0010100, 5'd2, 5'd1, 3'h1, 5'd3, 7'b1010011), 5'd10, 1,1,1, 1,0,0, 2'b01); // FMAX.S
+        check_f(enc_r(7'b1010000, 5'd2, 5'd1, 3'h2, 5'd3, 7'b1010011), 5'd11, 0,1,1, 1,0,0, 2'b01); // FEQ.S  -> x rd
+        check_f(enc_r(7'b1010000, 5'd2, 5'd1, 3'h1, 5'd3, 7'b1010011), 5'd12, 0,1,1, 1,0,0, 2'b01); // FLT.S
+        check_f(enc_r(7'b1010000, 5'd2, 5'd1, 3'h0, 5'd3, 7'b1010011), 5'd13, 0,1,1, 1,0,0, 2'b01); // FLE.S
+        check_f(enc_r(7'b1110000, 5'd0, 5'd1, 3'h1, 5'd3, 7'b1010011), 5'd14, 0,1,1, 1,0,0, 2'b01); // FCLASS.S
+        check_f(enc_r(7'b1100000, 5'd0, 5'd1, 3'h1, 5'd3, 7'b1010011), 5'd15, 0,1,1, 1,0,0, 2'b01); // FCVT.W.S rtz
+        check_f(enc_r(7'b1100000, 5'd1, 5'd1, 3'h0, 5'd3, 7'b1010011), 5'd16, 0,1,1, 1,0,0, 2'b01); // FCVT.WU.S
+        check_f(enc_r(7'b1101000, 5'd0, 5'd1, 3'h0, 5'd3, 7'b1010011), 5'd17, 1,0,1, 1,0,0, 2'b01); // FCVT.S.W  <- x rs1
+        check_f(enc_r(7'b1101000, 5'd1, 5'd1, 3'h0, 5'd3, 7'b1010011), 5'd18, 1,0,1, 1,0,0, 2'b01); // FCVT.S.WU
+        check_f(enc_r(7'b1110000, 5'd0, 5'd1, 3'h0, 5'd3, 7'b1010011), 5'd19, 0,1,1, 1,0,0, 2'b01); // FMV.X.W
+        check_f(enc_r(7'b1111000, 5'd0, 5'd1, 3'h0, 5'd3, 7'b1010011), 5'd20, 1,0,1, 1,0,0, 2'b01); // FMV.W.X
+        check_f(enc_r(7'b0010000, 5'd2, 5'd1, 3'h0, 5'd3, 7'b1000011), 5'd21, 1,1,1, 1,0,0, 2'b01); // FMADD.S, rs3 = f4
+        check_f(enc_r(7'b0010000, 5'd2, 5'd1, 3'h0, 5'd3, 7'b1000111), 5'd22, 1,1,1, 1,0,0, 2'b01); // FMSUB.S, rs3 = f4
+        check_f(enc_r(7'b0010000, 5'd2, 5'd1, 3'h0, 5'd3, 7'b1001011), 5'd23, 1,1,1, 1,0,0, 2'b01); // FNMSUB.S, rs3 = f4
+        check_f(enc_r(7'b0010000, 5'd2, 5'd1, 3'h0, 5'd3, 7'b1001111), 5'd24, 1,1,1, 1,0,0, 2'b01); // FNMADD.S, rs3 = f4
+        check_f(enc_r(7'b0010000, 5'd2, 5'd1, 3'h7, 5'd3, 7'b1000011), 5'd21, 1,1,1, 1,0,0, 2'b01); // FMADD.S, rs3 = f4 (dyn rm)
+        check_f(enc_r(7'b0010000, 5'd2, 5'd1, 3'h7, 5'd3, 7'b1000111), 5'd22, 1,1,1, 1,0,0, 2'b01); // FMSUB.S, rs3 = f4 (dyn rm)
+        check_f(enc_r(7'b0010000, 5'd2, 5'd1, 3'h7, 5'd3, 7'b1001011), 5'd23, 1,1,1, 1,0,0, 2'b01); // FNMSUB.S, rs3 = f4 (dyn rm)
+        check_f(enc_r(7'b0010000, 5'd2, 5'd1, 3'h7, 5'd3, 7'b1001111), 5'd24, 1,1,1, 1,0,0, 2'b01); // FNMADD.S, rs3 = f4 (dyn rm)
+        check_f(enc_r(7'b0010001, 5'd2, 5'd1, 3'h0, 5'd3, 7'b1000011), 5'd0,  1,1,1, 0,0,0, 2'b01); // FMADD.D: not supported -> NOP
+        check_f(enc_r(7'b0000000, 5'd2, 5'd1, 3'h0, 5'd3, 7'b0110011), 5'd0,  0,0,0, 1,0,0, 2'b01); // ADD stays integer
+
+        // --------------------------------------------------------
+        // Zicsr decode (added 20-12-2026): fflags, frm, fcsr only
+        // --------------------------------------------------------
+        for (i = 0; i < 8; i = i + 1) begin
+            check_csr(enc_i(12'h001, 5'd2, i[2:0], 5'd1, 7'b1110011), i[1:0] != 0);
+            check_csr(enc_i(12'h002, 5'd2, i[2:0], 5'd1, 7'b1110011), i[1:0] != 0);
+            check_csr(enc_i(12'h003, 5'd2, i[2:0], 5'd1, 7'b1110011), i[1:0] != 0);
+            check_csr(enc_i(12'h000, 5'd2, i[2:0], 5'd1, 7'b1110011), 1'b0);
+            check_csr(enc_i(12'h004, 5'd2, i[2:0], 5'd1, 7'b1110011), 1'b0);
+            check_csr(enc_i(12'hC00, 5'd2, i[2:0], 5'd1, 7'b1110011), 1'b0); // cycle
+            check_csr(enc_i(12'h300, 5'd2, i[2:0], 5'd1, 7'b1110011), 1'b0); // mstatus
+        end
+        check_csr(32'h00000073, 1'b0); // ECALL
+        check_csr(32'h00100073, 1'b0); // EBREAK
+        check_f(enc_r(7'b0000000, 5'd2, 5'd1, 3'h0, 5'd3, 7'b0110011), 5'd0,  0,0,0, 1,0,0, 2'b01);
+        if (csrEN !== 1'b0) begin fail_count = fail_count + 1; $display("FAIL csrEN set for ADD"); end
+
+        // --------------------------------------------------------
+        // Execution units (added 21-12-2026): 0 single cycle, 1 MUL, 2 conversion, 3 FMA, 4 DIV, 5 FDIV/FSQRT, 6 CSR
+        // --------------------------------------------------------
+        //                                                                   unit  rd rs1 rs2
+        check_unit(enc_r(7'b0000000, 5'd2, 5'd1, 3'h0, 5'd3, 7'b0110011), 3'd0, 1, 1, 1); // ADD
+        for (k = 0; k < 4; k = k + 1) begin
+            check_unit(enc_r(7'b0000001, 5'd2, 5'd1, k[2:0], 5'd3, 7'b0110011), 3'd1, 1, 1, 1);        // MUL*
+            check_unit(enc_r(7'b0000001, 5'd2, 5'd1, 3'd4 + k[2:0], 5'd3, 7'b0110011), 3'd4, 1, 1, 1); // DIV*, REM*
+        end
+        check_unit(enc_i(12'h7FF, 5'd1, 3'h0, 5'd3, 7'b0010011), 3'd0, 1, 1, 0); // ADDI
+        check_unit(enc_i(12'h7FF, 5'd1, 3'h2, 5'd3, 7'b0000011), 3'd0, 1, 1, 0); // LW
+        check_unit(enc_i(12'h7FF, 5'd1, 3'h2, 5'd3, 7'b0000111), 3'd0, 1, 1, 0); // FLW
+        check_unit(enc_i(12'h7FF, 5'd1, 3'h0, 5'd3, 7'b1100111), 3'd0, 1, 1, 0); // JALR
+        check_unit(enc_s(12'h014, 5'd3, 5'd1, 3'h2, 7'b0100011), 3'd0, 0, 1, 1); // SW
+        check_unit(enc_s(12'h014, 5'd3, 5'd1, 3'h2, 7'b0100111), 3'd0, 0, 1, 1); // FSW
+        check_unit(enc_b(13'h014, 5'd3, 5'd1, 3'h0, 7'b1100011), 3'd0, 0, 1, 1); // BEQ
+        check_unit({20'hABCDE, 5'd3, 7'b0110111}, 3'd0, 1, 0, 0);                // LUI
+        check_unit({20'hABCDE, 5'd3, 7'b0010111}, 3'd0, 1, 0, 0);                // AUIPC
+        check_unit({20'hABCDE, 5'd3, 7'b1101111}, 3'd0, 1, 0, 0);                // JAL
+        check_unit(enc_r(7'b0000000, 5'd2, 5'd1, 3'h0, 5'd3, 7'b1010011), 3'd3, 1, 1, 1); // FADD
+        check_unit(enc_r(7'b0000100, 5'd2, 5'd1, 3'h0, 5'd3, 7'b1010011), 3'd3, 1, 1, 1); // FSUB
+        check_unit(enc_r(7'b0001000, 5'd2, 5'd1, 3'h0, 5'd3, 7'b1010011), 3'd3, 1, 1, 1); // FMUL
+        check_unit(enc_r(7'b0001100, 5'd2, 5'd1, 3'h0, 5'd3, 7'b1010011), 3'd5, 1, 1, 1); // FDIV
+        check_unit(enc_r(7'b0101100, 5'd0, 5'd1, 3'h0, 5'd3, 7'b1010011), 3'd5, 1, 1, 0); // FSQRT, rs2 is not a register
+        check_unit(enc_r(7'b0101100, 5'd1, 5'd1, 3'h0, 5'd3, 7'b1010011), 3'd0, 1, 1, 0); // reserved: no unit
+        for (k = 0; k < 4; k = k + 1) begin
+            check_unit(enc_r(7'b1100000, k[4:0], 5'd1, 3'h0, 5'd3, 7'b1010011), k < 2 ? 3'd2 : 3'd0, 1, 1, 0); // FCVT.W[U].S
+            check_unit(enc_r(7'b1101000, k[4:0], 5'd1, 3'h0, 5'd3, 7'b1010011), k < 2 ? 3'd3 : 3'd0, 1, 1, 0); // FCVT.S.W[U], in muladd
+            check_unit(enc_r(7'b0010000, 5'd2, 5'd1, 3'h0, 5'd3, {3'b100, k[1:0], 2'b11}), 3'd3, 1, 1, 1);     // FMADD ... FNMADD
+            check_unit(enc_r(7'b0010001, 5'd2, 5'd1, 3'h0, 5'd3, {3'b100, k[1:0], 2'b11}), 3'd0, 1, 1, 1);     // FMADD.D ...: no unit
+        end
+        for (k = 0; k < 8; k = k + 1) begin
+            check_unit(enc_r(7'b0010000, 5'd2, 5'd1, k[2:0], 5'd3, 7'b1010011), k < 3 ? 3'd2 : 3'd0, 1, 1, 1); // FSGNJ[N/X]
+            check_unit(enc_r(7'b0010100, 5'd2, 5'd1, k[2:0], 5'd3, 7'b1010011), k < 2 ? 3'd2 : 3'd0, 1, 1, 1); // FMIN, FMAX
+            check_unit(enc_r(7'b1010000, 5'd2, 5'd1, k[2:0], 5'd3, 7'b1010011), k < 3 ? 3'd2 : 3'd0, 1, 1, 1); // FLE, FLT, FEQ
+            check_unit(enc_r(7'b1110000, 5'd0, 5'd1, k[2:0], 5'd3, 7'b1010011), k < 2 ? 3'd2 : 3'd0, 1, 1, 0); // FMV.X.W, FCLASS
+            check_unit(enc_r(7'b1111000, 5'd0, 5'd1, k[2:0], 5'd3, 7'b1010011), k < 1 ? 3'd2 : 3'd0, 1, 1, 0); // FMV.W.X
+        end
+        check_unit(enc_r(7'b1110000, 5'd1, 5'd1, 3'h0, 5'd3, 7'b1010011), 3'd0, 1, 1, 0); // reserved rs2: no unit
+        check_unit(enc_i(12'h001, 5'd1, 3'h1, 5'd3, 7'b1110011), 3'd6, 1, 1, 0); // CSRRW
+        check_unit(enc_i(12'h001, 5'd1, 3'h6, 5'd3, 7'b1110011), 3'd6, 1, 0, 0); // CSRRSI, rs1 is an immediate
+        check_unit(32'hFFFFFFFF, 3'd0, 0, 0, 0); // HALT
+        check_unit(32'h00000000, 3'd0, 0, 0, 0); // squashed instruction
 
         // --------------------------------------------------------
         // Summary

@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 //====================================================
-// Project     : RV32IM 5 Stage Pipelined Processor
+// Project     : RV32IM 6-Stage Pipelined Processor
 // Testbench    : icache_mem_tb
 //
 // Self-checking TB for the L1 instruction-cache SRAM.
@@ -15,6 +15,11 @@
 // Directed tests cover reset, basic write/read-back, the write-first
 // bypass, read-vs-write to different indices (no aliasing), overwrite,
 // and every index; then a large random phase hammers all combinations.
+//
+// Updated 21-11-2026: connects and models the two control inputs added
+// to icache_mem in July (they were left floating, so rd_data never updated):
+//   * bubble        : load-use stall, rd_data holds (writes still happen)
+//   * predict_taken : squash, rd_data <= 0 (NOP line) and no write
 //====================================================
 
 module icache_mem_tb;
@@ -26,6 +31,7 @@ module icache_mem_tb;
     localparam N          = (1 << INDEX_BITS);          // 32
 
     reg                   clk, reset, we;
+    reg                   bubble, predict_taken;
     reg  [INDEX_BITS-1:0] rd_index, wr_index;
     reg  [LINE-1:0]       wr_line;
     wire [LINE-1:0]       rd_line;
@@ -33,6 +39,7 @@ module icache_mem_tb;
     // ---- DUT ----
     icache_mem dut (
         .clk(clk), .reset(reset), .we(we),
+        .bubble(bubble), .predict_taken(predict_taken),
         .rd_index(rd_index), .wr_index(wr_index),
         .wr_data(wr_line), .rd_data(rd_line)
     );
@@ -47,13 +54,21 @@ module icache_mem_tb;
             for (k = 0; k < N; k = k + 1)
                 ref_mem[k] = {LINE{1'b0}};
             ref_rd_line = {LINE{1'b0}};
+        end else if (predict_taken) begin
+            // squash: output an invalid line, the write is still performed
+            ref_rd_line = {LINE{1'b0}};
+            if (we)
+                ref_mem[wr_index] = wr_line;
         end else begin
             // read is evaluated against the PRE-write contents, with
-            // write-first bypass when the same index is read and written
-            if (we && (wr_index == rd_index))
-                ref_rd_line = wr_line;
-            else
-                ref_rd_line = ref_mem[rd_index];
+            // write-first bypass when the same index is read and written;
+            // a bubble holds the previous output
+            if (!bubble) begin
+                if (we && (wr_index == rd_index))
+                    ref_rd_line = wr_line;
+                else
+                    ref_rd_line = ref_mem[rd_index];
+            end
             // then apply the write
             if (we)
                 ref_mem[wr_index] = wr_line;
@@ -65,7 +80,7 @@ module icache_mem_tb;
     task check;
         begin
             test_count = test_count + 1;
-            if (rd_line !== ref_rd_line) begin
+            if (rd_line[LINE-1] !== ref_rd_line[LINE-1] || (ref_rd_line[LINE-1] && rd_line !== ref_rd_line)) begin //an invalid line has no data
                 fail_count = fail_count + 1;
                 $display("FAIL test=%0d  we=%b rd_idx=%0d wr_idx=%0d  t=%0t",
                          test_count, we, rd_index, wr_index, $time);
@@ -95,6 +110,23 @@ module icache_mem_tb;
             @(posedge clk);       // DUT + reference update rd_line together
             #1;
             check;
+        end
+    endtask
+
+    // one cycle with explicit bubble / predict_taken
+    task step_ctl;
+        input                   bub, pt, we_v;
+        input [INDEX_BITS-1:0]  rdi;
+        input [INDEX_BITS-1:0]  wri;
+        input [LINE-1:0]        wl;
+        begin
+            @(negedge clk);
+            bubble        = bub;
+            predict_taken = pt;
+            step(we_v, rdi, wri, wl);
+            @(negedge clk);
+            bubble        = 1'b0;
+            predict_taken = 1'b0;
         end
     endtask
 
@@ -135,6 +167,7 @@ module icache_mem_tb;
 
         test_count = 0; pass_count = 0; fail_count = 0;
         we = 0; rd_index = 0; wr_index = 0; wr_line = 0;
+        bubble = 0; predict_taken = 0;
 
         // ---------------- reset ----------------
         reset = 1;
@@ -174,12 +207,36 @@ module icache_mem_tb;
         for (i = 0; i < N; i = i + 1)
             step(1'b0, i[4:0], 5'd0, {LINE{1'b0}});
 
+        // (7) bubble: output holds while the read index changes, writes still land
+        step(1'b0, 5'd3, 5'd0, {LINE{1'b0}});                     // rd_line = line 3
+        step_ctl(1'b1, 1'b0, 1'b0, 5'd4, 5'd0, {LINE{1'b0}});     // bubble: still line 3
+        L0 = make_line(1'b1, 3'd6, 32'hEEEE_4444);
+        step_ctl(1'b1, 1'b0, 1'b1, 5'd5, 5'd5, L0);               // bubble + write idx5: held, no bypass
+        step(1'b0, 5'd5, 5'd0, {LINE{1'b0}});                     // write landed -> L0
+
+        // (8) predict_taken: invalid line out (NOP), the write still lands
+        step_ctl(1'b0, 1'b1, 1'b0, 5'd5, 5'd0, {LINE{1'b0}});     // rd_line = 0
+        L1 = make_line(1'b1, 3'd3, 32'hFFFF_5555);
+        step_ctl(1'b0, 1'b1, 1'b1, 5'd6, 5'd6, L1);               // write to idx6
+        step(1'b0, 5'd6, 5'd0, {LINE{1'b0}});                     // write landed -> L1
+        step_ctl(1'b1, 1'b1, 1'b0, 5'd7, 5'd0, {LINE{1'b0}});     // predict_taken wins over bubble
+
         // ---------------- random phase ----------------
         for (i = 0; i < 5000; i = i + 1)
             step($random & 1'b1,
                  $random & 5'h1F,
                  $random & 5'h1F,
                  rand_line(0));
+
+        // ---------------- random phase with bubble / predict_taken ----------------
+        for (i = 0; i < 3000; i = i + 1) begin
+            @(negedge clk);
+            bubble        = (($random & 7) == 0);
+            predict_taken = (($random & 15) == 0);
+            step($random & 1'b1, $random & 5'h1F, $random & 5'h1F, rand_line(0));
+        end
+        @(negedge clk);
+        bubble = 0; predict_taken = 0;
 
         // ---------------- reset mid-stream, then confirm cleared ----------------
         @(negedge clk); reset = 1;

@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 //====================================================
-// Project     : RV32IM 5 Stage Pipelined Processor
+// Project     : RV32IM 6-Stage Pipelined Processor
 // Testbench    : dmem_tb  (block data memory behind the D-cache)
 //
 // Verifies the 8 KB block DMEM:
@@ -28,7 +28,7 @@ module dmem_tb;
     );
 
     reg [7:0] gold [0:8191];
-    integer test_count, pass_count, fail_count, i, k, base;
+    integer test_count, pass_count, fail_count, i, j, k, base; //i is only for the main block, tasks use j and k
     reg [255:0] exp_blk, hold_prev;
 
     initial clk = 0; always #5 clk = ~clk;
@@ -44,9 +44,9 @@ module dmem_tb;
     task build_expected;
         input integer a;
         begin
-            for (i = 0; i < 8; i = i + 1)
-                exp_blk[i*32 +: 32] = {gold[a+i*4+3], gold[a+i*4+2],
-                                       gold[a+i*4+1], gold[a+i*4]};
+            for (j = 0; j < 8; j = j + 1)
+                exp_blk[j*32 +: 32] = {gold[a+j*4+3], gold[a+j*4+2],
+                                       gold[a+j*4+1], gold[a+j*4]};
         end
     endtask
 
@@ -77,10 +77,10 @@ module dmem_tb;
             if (rd_data !== exp_blk) begin
                 fail_count = fail_count + 1;
                 $display("FAIL read @%0h  t=%0t", a, $time);
-                for (i = 0; i < 8; i = i + 1)
-                    if (rd_data[i*32 +: 32] !== exp_blk[i*32 +: 32])
+                for (j = 0; j < 8; j = j + 1)
+                    if (rd_data[j*32 +: 32] !== exp_blk[j*32 +: 32])
                         $display("   word %0d (@%0h): exp=%h got=%h",
-                                 i, a+i*4, exp_blk[i*32 +: 32], rd_data[i*32 +: 32]);
+                                 j, a+j*4, exp_blk[j*32 +: 32], rd_data[j*32 +: 32]);
             end else
                 pass_count = pass_count + 1;
         end

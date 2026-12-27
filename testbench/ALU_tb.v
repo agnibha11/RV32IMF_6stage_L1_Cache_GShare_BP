@@ -33,16 +33,7 @@ module alu_tb;
     localparam SLTU  = 5'b01010;
     localparam greater_equal      = 5'b01011;
     localparam greater_equal_sign = 5'b01100;
-    localparam JALR  = 5'b01101;
     localparam not_equal = 5'b01110;
-    localparam MUL   = 5'b01111;
-    localparam MULH  = 5'b10000;
-    localparam MULHSU= 5'b10001;
-    localparam MULHU = 5'b10010;
-    localparam DIV   = 5'b10011;
-    localparam DIVU  = 5'b10100;
-    localparam REM   = 5'b10101;
-    localparam REMU  = 5'b10110;
 
     integer test_count;
     integer pass_count;
@@ -58,14 +49,7 @@ module alu_tb;
         input [31:0] b;
         input [4:0]  ctrl;
 
-        reg signed [63:0] prod_ss;
-        reg signed [63:0] prod_su;
-        reg signed [63:0] prod_uu;
         begin
-            prod_ss = $signed(a) * $signed(b);
-            prod_su = $signed(a) * $signed({1'b0, b});
-            prod_uu = a * b;
-
             case (ctrl)
                 ADD:  golden_result = a + b;
                 SUB:  golden_result = a - b;
@@ -84,46 +68,8 @@ module alu_tb;
                 greater_equal_sign:
                         golden_result = ($signed(a) >= $signed(b)) ? 32'd1 : 32'd0;
 
-                JALR:   golden_result = ($signed(a) + $signed(b)) & 32'hFFFFFFFE;
                 not_equal:
                         golden_result = (a != b) ? 32'd1 : 32'd0;
-
-                MUL:    golden_result = prod_ss[31:0];
-                MULH:   golden_result = prod_ss[63:32];
-                MULHSU: golden_result = prod_su[63:32];
-                MULHU:  golden_result = prod_uu[63:32];
-
-                DIV: begin
-                    if (b == 0)
-                        golden_result = 32'hFFFFFFFF;
-                    else if (a == 32'h80000000 && b == 32'hFFFFFFFF)
-                        golden_result = 32'h80000000;
-                    else
-                        golden_result = $signed(a) / $signed(b);
-                end
-
-                DIVU: begin
-                    if (b == 0)
-                        golden_result = 32'hFFFFFFFF;
-                    else
-                        golden_result = a / b;
-                end
-
-                REM: begin
-                    if (b == 0)
-                        golden_result = a;
-                    else if (a == 32'h80000000 && b == 32'hFFFFFFFF)
-                        golden_result = 32'h00000000;
-                    else
-                        golden_result = $signed(a) % $signed(b);
-                end
-
-                REMU: begin
-                    if (b == 0)
-                        golden_result = a;
-                    else
-                        golden_result = a % b;
-                end
 
                 default:
                     golden_result = 32'hXXXXXXXX;
@@ -170,54 +116,6 @@ module alu_tb;
         // Directed tests for RV32IM
         // ----------------------------
 
-        // MUL
-        A = 32'd6; B = 32'd7; ALUControl = MUL;
-        score_board(A, B, ALUControl);
-
-        // MULH
-        A = 32'h80000000; B = 32'd2; ALUControl = MULH;
-        score_board(A, B, ALUControl);
-
-        // MULHSU
-        A = 32'hFFFFFFFE; B = 32'd10; ALUControl = MULHSU;
-        score_board(A, B, ALUControl);
-
-        // MULHU
-        A = 32'hFFFFFFFF; B = 32'hFFFFFFFF; ALUControl = MULHU;
-        score_board(A, B, ALUControl);
-
-        // DIV
-        A = 32'd20; B = 32'd6; ALUControl = DIV;
-        score_board(A, B, ALUControl);
-
-        // DIV by zero
-        A = 32'd12345678; B = 32'd0; ALUControl = DIV;
-        score_board(A, B, ALUControl);
-
-        // DIV overflow case: INT_MIN / -1
-        A = 32'h80000000; B = 32'hFFFFFFFF; ALUControl = DIV;
-        score_board(A, B, ALUControl);
-
-        // DIVU
-        A = 32'd20; B = 32'd6; ALUControl = DIVU;
-        score_board(A, B, ALUControl);
-
-        // REM
-        A = 32'd20; B = 32'd6; ALUControl = REM;
-        score_board(A, B, ALUControl);
-
-        // REM by zero
-        A = 32'hDEADBEEF; B = 32'd0; ALUControl = REM;
-        score_board(A, B, ALUControl);
-
-        // REM overflow case: INT_MIN % -1
-        A = 32'h80000000; B = 32'hFFFFFFFF; ALUControl = REM;
-        score_board(A, B, ALUControl);
-
-        // REMU
-        A = 32'd20; B = 32'd6; ALUControl = REMU;
-        score_board(A, B, ALUControl);
-
         // ----------------------------
         // Random testing
         // ----------------------------
@@ -236,16 +134,7 @@ module alu_tb;
                 10: ALUControl = SLTU;
                 11: ALUControl = greater_equal;
                 12: ALUControl = greater_equal_sign;
-                13: ALUControl = JALR;
                 14: ALUControl = not_equal;
-                15: ALUControl = MUL;
-                16: ALUControl = MULH;
-                17: ALUControl = MULHSU;
-                18: ALUControl = MULHU;
-                19: ALUControl = DIV;
-                20: ALUControl = DIVU;
-                21: ALUControl = REM;
-                22: ALUControl = REMU;
                 default: ALUControl = ADD;
             endcase
 

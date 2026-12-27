@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 //====================================================
-// Project     : RV32IM 5 Stage Pipelined Processor
+// Project     : RV32IM 6-Stage Pipelined Processor
 // Testbench    : dcache_mem_tb
 //
 // Self-checking TB for the L1 data-cache SRAM (32 x 261 bits:
@@ -62,7 +62,7 @@ module dcache_mem_tb;
     task check;
         begin
             test_count = test_count + 1;
-            if (rd_data !== ref_rd) begin
+            if (rd_data[260] !== ref_rd[260] || (ref_rd[260] && rd_data !== ref_rd)) begin //an invalid line has no data
                 fail_count = fail_count + 1;
                 $display("FAIL test=%0d we=%b rd_idx=%0d wr_idx=%0d t=%0t",
                          test_count, we, rd_index, wr_index, $time);

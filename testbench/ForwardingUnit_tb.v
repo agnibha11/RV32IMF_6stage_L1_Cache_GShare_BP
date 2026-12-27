@@ -1,349 +1,117 @@
 `timescale 1ns/1ps
 
+//====================================================
+// Self-checking testbench for forwardunit
+// - The EX selects are decided while the instruction is in ID: rd of the
+//   instruction in EX (next EX/MEM) and the next MEM/WB rd are compared with
+//   the ID source registers. Selects are one-hot.
+// - Directed cases, then random vectors with 6-bit IDs {isFP, index} drawn
+//   from a few values so that they collide often.
+//====================================================
+
 module forwardunit_tb;
 
-reg  [4:0] ex_mem_rd;
-reg  [4:0] mem_wb_rd;
-reg  [4:0] id_ex_rs1;
-reg  [4:0] id_ex_rs2;
-reg  [4:0] if_id_rs1;
-reg  [4:0] if_id_rs2;
-reg  [4:0] ex_mem_rs2;
+reg  [5:0] if_id_rs1, if_id_rs2, if_id_rs3;
+reg        if_id_rs1SEL, if_id_rs2SEL, if_id_LUI = 0, if_id_rs2ZERO = 0;
+reg  [5:0] id_ex_rd, next_wb_rd, mem_wb_rd;
+reg        id_ex_regWE, next_wb_regWE, mem_wb_regWE;
 
-reg ex_mem_regWE;
-reg mem_wb_regWE;
-
-wire [1:0] ex_rs1_fwrd;
-wire [1:0] ex_rs2_fwrd;
-wire       id_rs1_fwrd;
-wire       id_rs2_fwrd;
-wire       mem_rs2_fwrd;
-
-//--------------------------------------------------
-// DUT
-//--------------------------------------------------
+wire [3:0] aSEL, bSEL;
+wire [2:0] f1SEL, f2SEL, f3SEL;
+wire       id_rs1_fwrd, id_rs2_fwrd, id_rs3_fwrd;
 
 forwardunit dut(
-    .ex_mem_rd(ex_mem_rd),
-    .mem_wb_rd(mem_wb_rd),
-    .id_ex_rs1(id_ex_rs1),
-    .id_ex_rs2(id_ex_rs2),
-    .if_id_rs1(if_id_rs1),
-    .if_id_rs2(if_id_rs2),
-    .ex_mem_rs2(ex_mem_rs2),
-    .ex_mem_regWE(ex_mem_regWE),
-    .mem_wb_regWE(mem_wb_regWE),
-    .ex_rs1_fwrd(ex_rs1_fwrd),
-    .ex_rs2_fwrd(ex_rs2_fwrd),
-    .id_rs1_fwrd(id_rs1_fwrd),
-    .id_rs2_fwrd(id_rs2_fwrd),
-    .mem_rs2_fwrd(mem_rs2_fwrd)
+    .if_id_rs1(if_id_rs1), .if_id_rs2(if_id_rs2), .if_id_rs3(if_id_rs3),
+    .if_id_rs1SEL(if_id_rs1SEL), .if_id_rs2SEL(if_id_rs2SEL),
+    .if_id_LUI(if_id_LUI), .if_id_rs2ZERO(if_id_rs2ZERO),
+    .id_ex_rd(id_ex_rd), .id_ex_regWE(id_ex_regWE),
+    .next_wb_rd(next_wb_rd), .next_wb_regWE(next_wb_regWE),
+    .mem_wb_rd(mem_wb_rd), .mem_wb_regWE(mem_wb_regWE),
+    .aSEL(aSEL), .bSEL(bSEL), .f1SEL(f1SEL), .f2SEL(f2SEL), .f3SEL(f3SEL),
+    .id_rs1_fwrd(id_rs1_fwrd), .id_rs2_fwrd(id_rs2_fwrd), .id_rs3_fwrd(id_rs3_fwrd)
 );
 
-//--------------------------------------------------
-// Scoreboard
-//--------------------------------------------------
+integer passed = 0, failed = 0, i;
 
-localparam NOFWRD = 2'b00;
-localparam EXMEM  = 2'b01;
-localparam MEMWB  = 2'b10;
+//one-hot {EX/MEM, MEM/WB, register}, the younger EX/MEM result wins
+function [2:0] model_sel(input [5:0] rs);
+    if (id_ex_regWE && id_ex_rd != 0 && id_ex_rd == rs)              model_sel = 3'b100;
+    else if (next_wb_regWE && next_wb_rd != 0 && next_wb_rd == rs)   model_sel = 3'b010;
+    else                                                             model_sel = 3'b001;
+endfunction
 
-reg [1:0] exp_ex_rs1;
-reg [1:0] exp_ex_rs2;
-reg       exp_id_rs1;
-reg       exp_id_rs2;
-reg       exp_mem_rs2;
+function model_wb(input [5:0] rs);
+    model_wb = mem_wb_regWE && mem_wb_rd != 0 && mem_wb_rd == rs;
+endfunction
 
-integer test_count;
-integer pass_count;
-integer fail_count;
-integer i;
-
-//--------------------------------------------------
-// Expected Value Calculator
-//--------------------------------------------------
-
-task calc_expected;
-begin
-
-    // Hazard 1a + 2a
-    if(ex_mem_regWE &&
-       (ex_mem_rd != 5'd0) &&
-       (ex_mem_rd == id_ex_rs1))
-
-        exp_ex_rs1 = EXMEM;
-
-    else if(mem_wb_regWE &&
-            (mem_wb_rd != 5'd0) &&
-            (mem_wb_rd == id_ex_rs1))
-
-        exp_ex_rs1 = MEMWB;
-
-    else
-        exp_ex_rs1 = NOFWRD;
-
-
-    // Hazard 1b + 2b
-    if(ex_mem_regWE &&
-       (ex_mem_rd != 5'd0) &&
-       (ex_mem_rd == id_ex_rs2))
-
-        exp_ex_rs2 = EXMEM;
-
-    else if(mem_wb_regWE &&
-            (mem_wb_rd != 5'd0) &&
-            (mem_wb_rd == id_ex_rs2))
-
-        exp_ex_rs2 = MEMWB;
-
-    else
-        exp_ex_rs2 = NOFWRD;
-
-
-    // Hazard 3a
-    exp_id_rs1 =
-        mem_wb_regWE &&
-        (mem_wb_rd != 5'd0) &&
-        (mem_wb_rd == if_id_rs1);
-
-    // Hazard 3b
-    exp_id_rs2 =
-        mem_wb_regWE &&
-        (mem_wb_rd != 5'd0) &&
-        (mem_wb_rd == if_id_rs2);
-
-    // Hazard 4
-    exp_mem_rs2 =
-        mem_wb_regWE &&
-        (mem_wb_rd != 5'd0) &&
-        (mem_wb_rd == ex_mem_rs2);
-
-end
-endtask
-
-//--------------------------------------------------
-// Checker
-//--------------------------------------------------
-
-task check_outputs;
-begin
-
-    test_count = test_count + 1;
-
-    calc_expected;
-
-    #1;
-
-    if(ex_rs1_fwrd !== exp_ex_rs1 ||
-       ex_rs2_fwrd !== exp_ex_rs2 ||
-       id_rs1_fwrd !== exp_id_rs1 ||
-       id_rs2_fwrd !== exp_id_rs2 ||
-       mem_rs2_fwrd !== exp_mem_rs2)
-
+task check(input [8*24:1] what);
+    reg [2:0] e1, e2, e3;
+    reg [3:0] ea, eb;
     begin
-
-        fail_count = fail_count + 1;
-
-        $display("FAIL Test %0d", test_count);
-
-        $display("Expected EX_RS1=%b Got=%b",
-                  exp_ex_rs1, ex_rs1_fwrd);
-
-        $display("Expected EX_RS2=%b Got=%b",
-                  exp_ex_rs2, ex_rs2_fwrd);
-
-        $display("Expected ID_RS1=%b Got=%b",
-                  exp_id_rs1, id_rs1_fwrd);
-
-        $display("Expected ID_RS2=%b Got=%b",
-                  exp_id_rs2, id_rs2_fwrd);
-
-        $display("Expected MEM_RS2=%b Got=%b",
-                  exp_mem_rs2, mem_rs2_fwrd);
-
+        #1;
+        e1 = model_sel(if_id_rs1); e2 = model_sel(if_id_rs2); e3 = model_sel(if_id_rs3);
+        ea = if_id_LUI ? 4'b0000 : if_id_rs1SEL ? 4'b1000 : {1'b0, e1};
+        eb = if_id_rs2ZERO ? 4'b0000 : if_id_rs2SEL ? 4'b1000 : {1'b0, e2};
+        if ({f1SEL, f2SEL, f3SEL, aSEL, bSEL} !== {e1, e2, e3, ea, eb} ||
+            {id_rs1_fwrd, id_rs2_fwrd, id_rs3_fwrd} !==
+            {model_wb(if_id_rs1), model_wb(if_id_rs2), model_wb(if_id_rs3)}) begin
+            failed = failed + 1;
+            if (failed <= 20)
+                $display("FAIL %0s: rs=%h,%h,%h ex_rd=%h/%b wb_next=%h/%b wb=%h/%b -> f=%b,%b,%b a=%b b=%b id=%b%b%b | Expected f=%b,%b,%b a=%b b=%b",
+                         what, if_id_rs1, if_id_rs2, if_id_rs3, id_ex_rd, id_ex_regWE, next_wb_rd, next_wb_regWE,
+                         mem_wb_rd, mem_wb_regWE, f1SEL, f2SEL, f3SEL, aSEL, bSEL,
+                         id_rs1_fwrd, id_rs2_fwrd, id_rs3_fwrd, e1, e2, e3, ea, eb);
+        end else
+            passed = passed + 1;
     end
-
-    else begin
-
-        pass_count = pass_count + 1;
-
-        $display("PASS Test %0d", test_count);
-
-    end
-
-end
 endtask
 
-//--------------------------------------------------
-// Stimulus
-//--------------------------------------------------
+function [5:0] pick(input integer r);
+    case (r % 6)
+        0: pick = 6'd0;   // x0
+        1: pick = 6'd5;   // x5
+        2: pick = 6'h25;  // f5, same index as x5
+        3: pick = 6'h20;  // f0
+        4: pick = 6'd7;
+        default: pick = $random;
+    endcase
+endfunction
 
 initial begin
+    if_id_rs1 = 6'd1; if_id_rs2 = 6'd2; if_id_rs3 = 6'd0; if_id_rs1SEL = 0; if_id_rs2SEL = 0;
+    id_ex_rd = 0; next_wb_rd = 0; mem_wb_rd = 0;
+    id_ex_regWE = 0; next_wb_regWE = 0; mem_wb_regWE = 0;
+    check("no hazard");
 
-    $dumpfile("forwardunit_tb.vcd");
-    $dumpvars(0,forwardunit_tb);
+    id_ex_rd = 6'd1; id_ex_regWE = 1;                 check("EX/MEM rs1");
+    if_id_rs2 = 6'd1;                                 check("EX/MEM rs1 and rs2");
+    if_id_rs1SEL = 1; if_id_rs2SEL = 1;               check("PC and immediate win");
+    if_id_LUI = 1; if_id_rs2ZERO = 1;                 check("0 wins");
+    if_id_LUI = 0; if_id_rs2ZERO = 0;
+    if_id_rs1SEL = 0; if_id_rs2SEL = 0;
+    next_wb_rd = 6'd1; next_wb_regWE = 1;             check("EX/MEM younger than MEM/WB");
+    id_ex_regWE = 0;                                  check("MEM/WB rs1 and rs2");
+    id_ex_rd = 6'd0; id_ex_regWE = 1; if_id_rs1 = 6'd0;
+    next_wb_rd = 6'd0;                                check("x0 never forwarded");
+    id_ex_rd = 6'h20; if_id_rs3 = 6'h20;              check("f0 forwarded (rs3)");
+    if_id_rs3 = 6'd0;                                 check("x0 is not f0");
+    id_ex_rd = 6'h21; if_id_rs1 = 6'd1;               check("f1 is not x1");
+    mem_wb_rd = 6'd3; mem_wb_regWE = 1;               check("WB to nothing");
+    if_id_rs1 = 6'd3;                                 check("WB to ID");
 
-    test_count = 0;
-    pass_count = 0;
-    fail_count = 0;
-
-    //--------------------------------------------------
-    // No hazards
-    //--------------------------------------------------
-
-    ex_mem_rd = 0;
-    mem_wb_rd = 0;
-
-    id_ex_rs1 = 1;
-    id_ex_rs2 = 2;
-
-    if_id_rs1 = 3;
-    if_id_rs2 = 4;
-
-    ex_mem_rs2 = 5;
-
-    ex_mem_regWE = 0;
-    mem_wb_regWE = 0;
-
-    check_outputs();
-
-    //--------------------------------------------------
-    // Hazard 1a
-    //--------------------------------------------------
-
-    ex_mem_rd = 5;
-    id_ex_rs1 = 5;
-    ex_mem_regWE = 1;
-
-    check_outputs();
-
-    //--------------------------------------------------
-    // Hazard 1b
-    //--------------------------------------------------
-
-    ex_mem_rd = 10;
-    id_ex_rs2 = 10;
-
-    check_outputs();
-
-    //--------------------------------------------------
-    // Hazard 2a
-    //--------------------------------------------------
-
-    ex_mem_regWE = 0;
-
-    mem_wb_rd = 12;
-    id_ex_rs1 = 12;
-    mem_wb_regWE = 1;
-
-    check_outputs();
-
-    //--------------------------------------------------
-    // Hazard 2b
-    //--------------------------------------------------
-
-    mem_wb_rd = 20;
-    id_ex_rs2 = 20;
-
-    check_outputs();
-
-    //--------------------------------------------------
-    // WB-ID
-    //--------------------------------------------------
-
-    if_id_rs1 = 8;
-    mem_wb_rd = 8;
-
-    check_outputs();
-
-    if_id_rs2 = 8;
-
-    check_outputs();
-
-    //--------------------------------------------------
-    // Store forwarding
-    //--------------------------------------------------
-
-    ex_mem_rs2 = 15;
-    mem_wb_rd = 15;
-
-    check_outputs();
-
-    //--------------------------------------------------
-    // Priority test
-    //--------------------------------------------------
-
-    ex_mem_regWE = 1;
-    mem_wb_regWE = 1;
-
-    ex_mem_rd = 25;
-    mem_wb_rd = 25;
-    id_ex_rs1 = 25;
-
-    check_outputs();
-
-    //--------------------------------------------------
-    // x0 should never forward
-    //--------------------------------------------------
-
-    ex_mem_rd = 0;
-    mem_wb_rd = 0;
-
-    ex_mem_regWE = 1;
-    mem_wb_regWE = 1;
-
-    id_ex_rs1 = 0;
-    id_ex_rs2 = 0;
-    if_id_rs1 = 0;
-    if_id_rs2 = 0;
-    ex_mem_rs2 = 0;
-
-    check_outputs();
-
-    //--------------------------------------------------
-    // Random Tests
-    //--------------------------------------------------
-
-    for(i=0;i<1000;i=i+1)
-    begin
-
-        ex_mem_rd    = $random & 5'h1F;
-        mem_wb_rd    = $random & 5'h1F;
-
-        id_ex_rs1    = $random & 5'h1F;
-        id_ex_rs2    = $random & 5'h1F;
-
-        if_id_rs1    = $random & 5'h1F;
-        if_id_rs2    = $random & 5'h1F;
-
-        ex_mem_rs2   = $random & 5'h1F;
-
-        ex_mem_regWE = $random;
-        mem_wb_regWE = $random;
-
-        check_outputs();
-
+    for (i = 0; i < 20000; i = i + 1) begin
+        if_id_rs1 = pick($random & 255); if_id_rs2 = pick($random & 255); if_id_rs3 = pick($random & 255);
+        id_ex_rd = pick($random & 255); next_wb_rd = pick($random & 255); mem_wb_rd = pick($random & 255);
+        {id_ex_regWE, next_wb_regWE, mem_wb_regWE, if_id_rs1SEL, if_id_rs2SEL} = $random;
+        if_id_LUI = ($random & 7) == 0; if_id_rs2ZERO = ($random & 7) == 0;
+        check("random");
     end
 
-    //--------------------------------------------------
-    // Summary
-    //--------------------------------------------------
-
-    $display("--------------------------------------");
-    $display("FORWARD UNIT TEST SUMMARY");
-    $display("Total Tests : %0d", test_count);
-    $display("Passed      : %0d", pass_count);
-    $display("Failed      : %0d", fail_count);
-    $display("--------------------------------------");
-
-    if(fail_count == 0)
-        $display("ALL TESTS PASSED");
-    else
-        $display("SOME TESTS FAILED");
-
-    #20;
+    $display("\nFORWARDING UNIT TEST SUMMARY");
+    $display("Total tests : %0d", passed + failed);
+    $display("Failed      : %0d", failed);
+    if (failed == 0) $display("ALL TESTS PASSED");
     $finish;
-
 end
 
 endmodule

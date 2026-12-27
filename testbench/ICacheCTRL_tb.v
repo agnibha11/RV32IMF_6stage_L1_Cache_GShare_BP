@@ -22,6 +22,8 @@ module icache_ctrl_tb;
     wire [4:0]   cache_wr_index;
     wire [259:0] cache_refill;
 
+    reg          valid = 1'b1;
+
     // ---- DUT ----
     icache_ctrl dut(
         .clk(clk), .reset(reset),
@@ -29,7 +31,7 @@ module icache_ctrl_tb;
         .Instr(Instr), .imem_addr(imem_addr),
         .cache_miss(cache_miss), .imemRE(imemRE), .cacheWE(cacheWE),
         .cache_wr_index(cache_wr_index), .cache_refill(cache_refill),
-        .halt(1'b0), .flush(1'b0)
+        .halt(1'b0), .flush(1'b0), .valid(valid)
     );
 
     // ---- reference FSM state (mirrors the DUT) ----
@@ -267,6 +269,24 @@ module icache_ctrl_tb;
         addr = 32'h0000_0080;
         blkA = rand256(0);
         do_cycle(addr, hit_line(addr, blkA), rand256(0));
+        do_cycle(addr, hit_line(addr, rand256(0)), rand256(0));
+
+        // (9) squashed slot (valid = 0): NOP, no miss, no fetch, FSM stays in IDLE
+        for (i = 0; i < 4; i = i + 1) begin
+            @(negedge clk);
+            valid = 1'b0; pc = 0;
+            cache_data = (i & 1) ? hit_line(32'h0, rand256(0)) : invalid_line(rand256(0));
+            #1;
+            test_count = test_count + 1;
+            if (Instr === 32'h0 && !cache_miss && !imemRE && !cacheWE) pass_count = pass_count + 1;
+            else begin
+                fail_count = fail_count + 1;
+                $display("FAIL squashed slot: Instr=%h miss=%b RE=%b WE=%b", Instr, cache_miss, imemRE, cacheWE);
+            end
+            @(posedge clk); #1;
+        end
+        valid = 1'b1;
+        addr = 32'h0000_0080;
         do_cycle(addr, hit_line(addr, rand256(0)), rand256(0));
 
         // ---------------- random ----------------
