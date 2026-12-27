@@ -1,6 +1,6 @@
 //====================================================
 // Project     : RV32IMF 6-Stage Pipelined Processor
-// Author      : Ayush Yadav, Agnibha Sarkar
+// Author      : Agnibha Sarkar
 //
 // Revision    : v2.0
 // First Updated: 21-12-2026

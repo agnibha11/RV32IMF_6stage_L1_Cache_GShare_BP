@@ -1,5 +1,5 @@
 //====================================================
-// Author      : Ayush Yadav, Agnibha Sarkar
+// Author      : Agnibha Sarkar
 // Version     : 1.0
 //
 // Description

@@ -661,8 +661,6 @@ One iterative datapath handles `DIV`, `DIVU`, `REM`, `REMU`, `FDIV` and `FSQRT`.
 
 The number of iterations follows from the two leading-zero counts, so a small integer quotient finishes early, and a division by zero skips ITER altogether. The leading zeros are counted by `LeadingZeroCounter`, a recursive tree that works for any power-of-two width.
 
-**Credit.** The alignment, normalisation and rounding steps of `muladd` come from earlier single-cycle floating-point units by Ayush Yadav, who also wrote the first divider and square root, which `divsqrt` replaces, and the recursive `LeadingZeroCounter`.
-
 ### 8.6 Rounding modes and special values
 
 The arithmetic operations, the fused multiply-adds and the conversions support all five rounding modes, from the instruction's `rm` field or, if it says `DYN`, from the `frm` register:
