@@ -1,5 +1,5 @@
 //====================================================
-// Project     : RV32IM 5 Stage Pipelined Processor
+// Project     : RV32IM 6-Stage Pipelined Processor
 // Author      : Agnibha Sarkar
 //
 // Revision    : v1.0
@@ -10,8 +10,10 @@
 // - Added support for HALT, to keep FSM in IDLE forever  -  08-06-2026
 // - Added support for flush when branch taken  -  08-06-2026
 // - Removed System Verilog constructs for proper Yosys synthesis  -  09-07-2026
+// - Added valid input, no fetch for squashed slots  -  20-12-2026
+// - Added default values for all outputs, no latches now  -  20-12-2026
 //====================================================
-module icache_ctrl(input clk, reset, halt, flush, input [31:0] pc, input [259:0] cache_data, input [255:0] imem_data,
+module icache_ctrl(input clk, reset, halt, flush, valid, input [31:0] pc, input [259:0] cache_data, input [255:0] imem_data,
 output reg [31:0] Instr, imem_addr, output reg cache_miss, imemRE, cacheWE, output reg [4:0] cache_wr_index, output reg [259:0] cache_refill);
 
 localparam [31:0] NOP = 32'h00000000; 
@@ -54,6 +56,10 @@ assign word_cache = block_cache[word_offset_addr*32 +: 32];
 assign word_imem = imem_data[word_offset_addr*32 +: 32];
 
 always @(*) begin
+    //Defaults, so that no path infers a latch
+    imem_addr = block_base_addr;
+    cache_wr_index = index_addr;
+    cache_refill = {1'b1, tag_addr, imem_data};
     case(state)
         NORUN: begin
             Instr = NOP;
@@ -63,7 +69,12 @@ always @(*) begin
         end
         IDLE: begin
             cacheWE = 1'b0; // Since in IDLE, so wont write to cache in next cycle
-            if(hit) begin
+            if(!valid) begin
+                Instr = NOP; //Squashed slot, nothing to fetch
+                cache_miss = 1'b0;
+                imemRE = 1'b0;
+            end
+            else if(hit) begin
                 Instr = word_cache;
                 cache_miss = 1'b0;
                 imemRE = 1'b0; //Disable read
@@ -105,12 +116,14 @@ end
 
 // Cache Controller FSM updates
 always @(posedge clk or posedge reset) begin
-    if(reset || flush)
+    if(reset)
+        state <= NORUN;
+    else if(flush)
         state <= NORUN;  
     else begin
         case(state)
             NORUN: state <= IDLE;
-            IDLE: state <= (hit || halt) ? IDLE : REFILL; //Halt instruction will keep it in IDLE forever
+            IDLE: state <= (hit || halt || !valid) ? IDLE : REFILL; //Halt instruction will keep it in IDLE forever
             REFILL: state <= IDLE; // 1 cycle refill only
             default: state <= NORUN;
         endcase

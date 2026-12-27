@@ -1,10 +1,12 @@
 //====================================================
-// Project     : RV32IM 5 Stage Pipelined Processor
+// Project     : RV32IM 6-Stage Pipelined Processor
 // Author      : Agnibha Sarkar
 //
 // Revision    : v1.0
 // First Updated: 09-07-2026
 //
+// Changes:
+// - Added default values for all outputs, no latches now  -  20-12-2026
 //====================================================
 
 module dcache_ctrl(input clk, reset, dmemRE_in, dmemWE_in, input [2:0] dmemMode, input [31:0] addr, st_fwrd_data, input [260:0] cache_data, input [255:0] block_dmem,
@@ -126,6 +128,12 @@ endfunction
 always @(*) begin
     //Cache address
     cache_wr_index = index_addr;
+    //Defaults, so that no path infers a latch
+    data = 32'b0;
+    dmem_addr = block_base_addr;
+    dmem_wr_data = block_cache;
+    cacheWE = 1'b0;
+    cache_refill = {1'b0,1'b0, tag_addr, block_dmem};
     case(state)
         IDLE: begin
             //there is no flush and cache miss conflict

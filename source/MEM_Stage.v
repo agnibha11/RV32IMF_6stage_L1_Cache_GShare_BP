@@ -1,5 +1,5 @@
 //====================================================
-// Project     : RV32IM 5 Stage Pipelined Processor
+// Project     : RV32IM 6-Stage Pipelined Processor
 // Author      : Agnibha Sarkar
 //
 // Revision    : v1.0
@@ -15,60 +15,57 @@
 // 7. Added Data Cache Memory and Data Cache Controller  -  09-07-2026
 // 8. GSHARE: branch resolution now produces MISPREDICT + correct
 //    redirect PC, and drives the predictor update.     -  12-07-2026
+// 9. Added late_SEL for MUL and the FP conversions, which finish in MEM. The
+//    D-cache index comes from its own adder in EX  -  21-12-2026
+// 10. update_pht_index carries the PHT counter read at prediction  -  21-12-2026
+// - One result for WB, selected here. The predicted target is compared in EX, so only
+//   one bit is left to check. FPU moved here from EX, store data is no longer forwarded here  -  23-12-2026
 //====================================================
 
-module mem_stage(input clk, reset, dmemWE_in, dmemRE_in, mem_rs2_fwrd, input [2:0] dmemMode_in, input [31:0] ALUREsult_direct, data, ALUResult_in, PC_4_in, PC_Imm_in, ImmData_in, wr_data_WB, input regWE_in, input [1:0] regSEL_in, pcSEL_in, input [4:0] rd_reg_in, input [31:0] pred_next_pc_in, input [9:0] pht_index_in,
-output [31:0] ALUResult_out, memData, PC_4_out, ImmData_out, wr_data , output regWE_out, cache_miss, output [1:0] regSEL_out,  output [4:0] rd_reg_out,
-output mispredict, update_en, update_is_cond, update_taken, update_btb, output [9:0] update_pht_index, output [31:0] redirect_pc, update_target, update_pc);
-//Wires for Cache Controller
-wire dcache_miss;
+module mem_stage(input clk, reset, dmemWE_in, dmemRE_in, input [2:0] dmemMode_in, input [4:0] dcache_index, input [2:0] exUnit, input [4:0] fpOp, input [2:0] rm, input [31:0] mul_result, data, ALUResult_in,
+input [1:0] pcSEL_in, input pred_taken, target_ok, input [31:0] target, pc, input [11:0] pht_index_in,
+output [31:0] wr_data, output [4:0] fpu_flags, output cache_miss,
+output mispredict, update_en, update_is_cond, update_taken, update_btb, output [11:0] update_pht_index, output [31:0] redirect_pc, update_target, update_pc);
 
-//Forward signals from previous stage
+//Units, must match ControlUnit.v
+localparam U_MUL = 3'd1, U_FPU = 3'd2;
 
-//To WB Stage with detection of a NOP due to cache miss
-assign ALUResult_out = dcache_miss ? 32'b0 : ALUResult_in;
-assign PC_4_out      = dcache_miss ? 32'b0 : PC_4_in;
-assign ImmData_out   = dcache_miss ? 32'b0 : ImmData_in;
-assign regSEL_out    = dcache_miss ? 2'b0  : regSEL_in;
-assign rd_reg_out    = dcache_miss ? 5'b0  : rd_reg_in;
-assign regWE_out     = regWE_in && !dcache_miss;
-//assign rs2_out = rs2_in;
+//FP operations other than the arithmetic ones, the operands come through the ALU and the store data
+wire [31:0] fpu_result;
+wire [4:0] flags;
+FPU FPU_UNIT(
+    .fpOp(fpOp),
+    .rm(rm),
+    .A(ALUResult_in),
+    .B(data),
+    .Result(fpu_result),
+    .Flags(flags)
+);
+assign fpu_flags = (exUnit == U_FPU) ? flags : 5'b0;
 
-//TO EX Stage for Forwarding
-assign wr_data = (regSEL_in == 2'b01) ? ALUResult_in :
-                 (regSEL_in == 2'b10) ? ImmData_in :
-                 (regSEL_in == 2'b11) ? PC_4_in :
-                 32'hXXXXXXXX;
-
+//The value written in WB
+wire [31:0] memData;
+assign wr_data = dmemRE_in ? memData :
+                 (exUnit == U_MUL) ? mul_result :
+                 (exUnit == U_FPU) ? fpu_result : ALUResult_in;
 
 //GShare Branch Resolution
 wire is_ctrl; //check if the instruction or Branch JAL or JALR
 wire branch_taken; // Will the branch be actually taken?
-wire [31:0] actual_target; //The actual target
-assign is_ctrl= pcSEL_in == 2'b11 || pcSEL_in == 2'b10 || pcSEL_in == 2'b01;
-assign branch_taken = (pcSEL_in == 2'b11) ? ALUResult_in[0] :
-                      (is_ctrl) ? 1'b1 : 1'b0;
+assign is_ctrl = pcSEL_in != 2'b00;
+assign branch_taken = (pcSEL_in == 2'b11) ? ALUResult_in[0] : is_ctrl;
 
-assign redirect_pc = pcSEL_in == 2'b01 ? ALUResult_in: //JALR 
-                       pcSEL_in == 2'b10 ? PC_Imm_in: //JAL
-                       (pcSEL_in == 2'b11 && ALUResult_in[0]) ? PC_Imm_in : PC_4_in;
-
-//check is mispredicted
-assign mispredict = is_ctrl && (redirect_pc != pred_next_pc_in);
-//assign redirect_pc = actual_target;
+//check is mispredicted, only a branch or a jump can be predicted taken
+assign mispredict = pred_taken ? !(branch_taken && target_ok) : branch_taken;
+assign redirect_pc = branch_taken ? target : pc + 32'd4;
 
 assign update_en = is_ctrl;
 assign update_is_cond = pcSEL_in == 2'b11;
 assign update_taken = branch_taken;
 assign update_pht_index = pht_index_in;
-assign update_pc = PC_4_in - 32'd4;
-assign update_target = redirect_pc;
-assign update_btb = is_ctrl && branch_taken;
-
-wire [31:0] fwrd_data;
-
-// Hazard Forwarding
-assign fwrd_data = mem_rs2_fwrd ? wr_data_WB : data;
+assign update_pc = pc;
+assign update_target = target;
+assign update_btb = branch_taken;
 
 //L1 Data Cache
 wire [260:0] cache_data, cache_refill;
@@ -82,7 +79,7 @@ dcache_mem DCACHE(
     .clk(clk),
     .reset(reset),
     .we(cacheWE),
-    .rd_index(ALUREsult_direct[9:5]),
+    .rd_index(dcache_index),
     .wr_index(cache_wr_index),
     .wr_data(cache_refill),
     .rd_data(cache_data)
@@ -96,12 +93,12 @@ dcache_ctrl DCACHECTRL(
     .dmemWE_in(dmemWE_in),
     .dmemMode(dmemMode_in),
     .addr(ALUResult_in),
-    .st_fwrd_data(fwrd_data),
+    .st_fwrd_data(data),
     .cache_data(cache_data),
     .block_dmem(block_dmem),
     .data(memData),
     .dmem_addr(dmem_addr),
-    .cache_miss(dcache_miss),
+    .cache_miss(cache_miss),
     .dmemRE_out(dmemRE),
     .dmemWE_out(dmemWE),
     .cacheWE(cacheWE),
@@ -109,8 +106,6 @@ dcache_ctrl DCACHECTRL(
     .cache_wr_index(cache_wr_index),
     .cache_refill(cache_refill)
 );
-
-assign cache_miss = dcache_miss;
 
 //Data Memory DRAM
 dmem DMEMORY(
