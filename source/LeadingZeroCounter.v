@@ -1,5 +1,6 @@
 //====================================================
 // Author      : Agnibha Sarkar
+// License     : GNU GPL v3.0 (see LICENSE)
 // Version     : 1.0
 //
 // Description

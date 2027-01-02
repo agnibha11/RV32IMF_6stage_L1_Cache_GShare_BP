@@ -2,6 +2,7 @@
 //====================================================
 // Project     : RV32IM 6-Stage Pipelined Processor
 // Testbench    : instrmem_tb
+// License     : GNU GPL v3.0 (see LICENSE)
 //
 // Verifies the modified instruction memory that returns a full
 // 8-word (32-byte) block on a synchronous, re-gated read.

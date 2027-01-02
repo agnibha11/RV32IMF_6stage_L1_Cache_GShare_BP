@@ -2,6 +2,7 @@
 //====================================================
 // Project     : RV32IM 6-Stage Pipelined Processor
 // Testbench    : branch_predictor_tb   (tests gshare + btb together)
+// License     : GNU GPL v3.0 (see LICENSE)
 //
 // A reference model mirrors ALL predictor state:
 //   ref_ghr  (10b), ref_pht[1024] (2b saturating), ref_btb[32] (v/tag/tgt/cond)

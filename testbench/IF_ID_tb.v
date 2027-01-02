@@ -2,6 +2,7 @@
 //====================================================
 // Project     : RV32IM 6-Stage Pipelined Processor
 // Testbench   : if_id_tb
+// License     : GNU GPL v3.0 (see LICENSE)
 //
 // Self-checking TB for the IF/ID pipeline register (if_id).
 // Rewritten 21-11-2026: the previous TB instantiated the old single-stage

@@ -2,6 +2,7 @@
 //====================================================
 // Project     : RV32IM 6-Stage Pipelined Processor
 // Testbench    : dcache_mem_tb
+// License     : GNU GPL v3.0 (see LICENSE)
 //
 // Self-checking TB for the L1 data-cache SRAM (32 x 261 bits:
 // valid|dirty|tag[3]|data[256]). A reference model mirrors the whole

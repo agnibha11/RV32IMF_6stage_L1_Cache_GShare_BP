@@ -1,6 +1,7 @@
 //====================================================
 // Project     : RISCV Single Cycle Processor
 // Author      : Agnibha Sarkar
+// License     : GNU GPL v3.0 (see LICENSE)
 //
 // Revision    : v1.0
 // Last Updated: 20-06-2026

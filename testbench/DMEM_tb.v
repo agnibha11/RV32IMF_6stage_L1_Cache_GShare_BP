@@ -2,6 +2,7 @@
 //====================================================
 // Project     : RV32IM 6-Stage Pipelined Processor
 // Testbench    : dmem_tb  (block data memory behind the D-cache)
+// License     : GNU GPL v3.0 (see LICENSE)
 //
 // Verifies the 8 KB block DMEM:
 //   * synchronous block WRITE / READ, rd_data holds when re=0, reset clears

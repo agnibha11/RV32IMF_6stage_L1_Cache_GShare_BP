@@ -2,6 +2,7 @@
 //====================================================
 // Project     : RV32IM 6-Stage Pipelined Processor
 // Testbench    : icache_mem_tb
+// License     : GNU GPL v3.0 (see LICENSE)
 //
 // Self-checking TB for the L1 instruction-cache SRAM.
 // A reference model mirrors the entire 32 x 260 array plus the exact

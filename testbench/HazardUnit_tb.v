@@ -1,6 +1,7 @@
 `timescale 1ns/1ps
 //====================================================
 // Project     : RV32IM(F) 6-Stage Pipelined Processor
+// License     : GNU GPL v3.0 (see LICENSE)
 //
 // Self-checking testbench for hazardunit.
 // Updated 21-11-2026: the unit no longer produces flush (that moved to the

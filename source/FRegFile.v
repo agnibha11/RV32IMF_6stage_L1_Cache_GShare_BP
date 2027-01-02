@@ -1,6 +1,7 @@
 //====================================================
 // Project     : RV32IMF 6-Stage Pipelined Processor
 // Author      : Agnibha Sarkar
+// License     : GNU GPL v3.0 (see LICENSE)
 //
 // Revision    : v1.0
 // First Updated: 21-11-2026

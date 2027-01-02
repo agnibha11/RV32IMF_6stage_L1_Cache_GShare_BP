@@ -2,6 +2,7 @@
 //====================================================
 // Project     : RV32IM 6-Stage Pipelined Processor
 // Testbench    : dcache_ctrl_tb
+// License     : GNU GPL v3.0 (see LICENSE)
 //
 // Self-checking TB for the write-back / write-allocate D-cache
 // controller. A reference model mirrors the FSM (NORUN/IDLE/EVICT/
